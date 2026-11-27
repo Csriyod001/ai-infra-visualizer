@@ -185,7 +185,7 @@ async def get_vllm_metrics(
     safe_url = validate_local_metrics_url(url)
     disclaimer = "SPEC Guardrail #10: Mock pod numbers are NOT production GPU SLA."
     try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
+        async with httpx.AsyncClient(timeout=2.0, follow_redirects=False) as client:
             resp = await client.get(safe_url)
             resp.raise_for_status()
             parsed = parse_vllm_v1_metrics(resp.text)
@@ -259,17 +259,20 @@ def parity_vram(req: VramParityRequest) -> Dict[str, Any]:
     if spec is None:
         raise HTTPException(status_code=400, detail=f"Unknown model_id: {req.model_id}")
 
-    res = mod.calculate_vram_sizing(
-        spec=spec,
-        weight_precision=req.weight_precision,
-        kv_precision=req.kv_precision,
-        seq_len=req.seq_len,
-        concurrent_seqs=req.concurrent_seqs,
-        gpu_vram_gb=req.gpu_vram_gb,
-        gpu_memory_utilization=req.gpu_memory_utilization,
-        num_replicas=req.num_replicas,
-        enforce_eager=req.enforce_eager,
-    )
+    try:
+        res = mod.calculate_vram_sizing(
+            spec=spec,
+            weight_precision=req.weight_precision,
+            kv_precision=req.kv_precision,
+            seq_len=req.seq_len,
+            concurrent_seqs=req.concurrent_seqs,
+            gpu_vram_gb=req.gpu_vram_gb,
+            gpu_memory_utilization=req.gpu_memory_utilization,
+            num_replicas=req.num_replicas,
+            enforce_eager=req.enforce_eager,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "model_id": res.model_id,
         "weights_gb": res.weights_gb,

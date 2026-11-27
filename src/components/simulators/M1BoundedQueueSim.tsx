@@ -15,7 +15,7 @@ interface Particle {
   state: "in" | "ok" | "shed";
 }
 
-export function M1BoundedQueueSim() {
+export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
   const simPreset = useHandbookStore((s) => s.simPreset);
   const [arrivalRate, setArrivalRate] = useState(50);
   const [maxConcurrent, setMaxConcurrent] = useState(8);
@@ -74,7 +74,7 @@ export function M1BoundedQueueSim() {
       if (advance) {
         tickRef.current += 1;
         const spawnEvery = Math.max(2, Math.round(24 - arrivalRate / 3));
-        if (tickRef.current % spawnEvery === 0 && particles.length < 70) {
+        if ((tickRef.current - 1) % spawnEvery === 0 && particles.length < 70) {
           const isOverflow = Math.random() * arrivalRate > metrics.capacityRps;
           particles.push({
             x: 10,
@@ -111,17 +111,36 @@ export function M1BoundedQueueSim() {
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     let raf = 0;
+    let lastTime = performance.now();
+    let accumulator = 0;
+    const FIXED_STEP_MS = 1000 / 60;
 
-    const loop = () => {
-      stepAndRender(running && !reduced);
-      if (running && !reduced) {
-        raf = requestAnimationFrame(loop);
+    if (!running || !isActive || reduced) {
+      stepAndRender(false);
+      return;
+    }
+
+    const loop = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - lastTime));
+      lastTime = now;
+      accumulator += dt;
+
+      let stepped = false;
+      while (accumulator >= FIXED_STEP_MS) {
+        stepAndRender(true);
+        accumulator -= FIXED_STEP_MS;
+        stepped = true;
       }
+      if (!stepped) {
+        stepAndRender(false);
+      }
+      raf = requestAnimationFrame(loop);
     };
 
-    loop();
+    stepAndRender(false);
+    raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [running, stepAndRender]);
+  }, [isActive, running, stepAndRender]);
 
   return (
     <div className="space-y-4">
@@ -192,6 +211,8 @@ export function M1BoundedQueueSim() {
                 setHfWritable(true);
                 setSpeed(1);
                 particlesRef.current = [];
+                tickRef.current = 0;
+                stepAndRender(false);
               }}
               aria-label="Reset simulation"
             >

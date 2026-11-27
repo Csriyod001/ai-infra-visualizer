@@ -8,10 +8,10 @@ import { MODEL_CATALOG, calculateVramSizing } from "@/engine/vram";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 const PRESETS = [
-  { id: "llama-fp16", label: "Llama-3.1-8B FP16", modelKey: "meta-llama/Llama-3.1-8B-Instruct", weightPrecision: "fp16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 1.0, enforceEager: false },
-  { id: "qwen-bf16", label: "Qwen2.5-7B BF16", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "bf16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.85, enforceEager: false },
-  { id: "qwen-awq", label: "Qwen2.5-7B AWQ", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.92, enforceEager: false },
-  { id: "rtx4050", label: "RTX 4050 (3B AWQ)", modelKey: "Qwen/Qwen2.5-3B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp8", gpuVramGb: 6, gpuMemoryUtilization: 0.85, enforceEager: true },
+  { id: "llama-fp16", label: "Llama-3.1-8B FP16", modelKey: "meta-llama/Llama-3.1-8B-Instruct", weightPrecision: "fp16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 1.0, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 32 },
+  { id: "qwen-bf16", label: "Qwen2.5-7B BF16", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "bf16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.85, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 16 },
+  { id: "qwen-awq", label: "Qwen2.5-7B AWQ", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.92, enforceEager: false, defaultSeqLen: 4096, defaultConcurrency: 32 },
+  { id: "rtx4050", label: "RTX 4050 (3B AWQ)", modelKey: "Qwen/Qwen2.5-3B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp8", gpuVramGb: 6, gpuMemoryUtilization: 0.85, enforceEager: true, defaultSeqLen: 2048, defaultConcurrency: 8 },
 ] as const;
 
 const LIFECYCLE_PHASES = [
@@ -37,12 +37,20 @@ export function M2GpuLifecycleSim() {
     if (simPreset.presetId === "llama-fp16") {
       setPresetId("llama-fp16");
       setSeqLen(8192);
+      setConcurrency(32);
+      setReplicas(1);
+      setEnforceEager(false);
     } else if (simPreset.presetId === "qwen-awq") {
       setPresetId("qwen-awq");
       setSeqLen(4096);
+      setConcurrency(32);
+      setReplicas(1);
+      setEnforceEager(false);
     } else if (simPreset.presetId === "rtx4050") {
       setPresetId("rtx4050");
       setSeqLen(2048);
+      setConcurrency(8);
+      setReplicas(1);
       setEnforceEager(true);
     } else if (simPreset.presetId === "zero-spare") {
       setZeroSpareSurge(true);
@@ -59,7 +67,7 @@ export function M2GpuLifecycleSim() {
     gpuVramGb: preset.gpuVramGb,
     gpuMemoryUtilization: preset.gpuMemoryUtilization,
     numReplicas: replicas,
-    enforceEager: preset.id === "rtx4050" ? true : enforceEager,
+    enforceEager,
   });
 
   const usableGb = preset.gpuVramGb * preset.gpuMemoryUtilization;
@@ -98,13 +106,10 @@ export function M2GpuLifecycleSim() {
                 data-testid={`preset-${p.id}`}
                 onClick={() => {
                   setPresetId(p.id);
-                  setSeqLen(
-                    p.id === "llama-fp16" || p.id === "qwen-bf16"
-                      ? 8192
-                      : p.id === "rtx4050"
-                        ? 2048
-                        : 4096,
-                  );
+                  setSeqLen(p.defaultSeqLen);
+                  setConcurrency(p.defaultConcurrency);
+                  setReplicas(1);
+                  setEnforceEager(p.enforceEager);
                 }}
                 className="text-[11px]"
               >
@@ -157,7 +162,10 @@ export function M2GpuLifecycleSim() {
                   min={1}
                   max={4}
                   value={replicas}
-                  onChange={(e) => setReplicas(Math.min(4, Math.max(1, Number(e.target.value))))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setReplicas(Number.isFinite(v) ? Math.min(4, Math.max(1, Math.trunc(v))) : 1);
+                  }}
                   className="w-12 rounded-md border border-border bg-secondary px-2 py-1 tabular-nums text-foreground"
                 />
                 <div className="flex items-center gap-1.5">

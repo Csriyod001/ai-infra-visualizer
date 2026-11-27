@@ -47,7 +47,7 @@ export function M3PagedAttentionSim() {
 
   const econ = computeUnitEconomics({
     gpuHourlyUsd: 0.85,
-    peakTps: isAwq ? 1450 : 390,
+    peakTps: isAwq ? 1450 : 420,
     utilizationPct: utilPct,
     apiPricePer1M: 0.6,
   });
@@ -182,7 +182,16 @@ export function M3PagedAttentionSim() {
       <Card className="gap-2.5 py-4 text-xs">
         <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
           <CardTitle className="text-xs font-bold">Unit Economics (vs $0.60 / 1M Managed API)</CardTitle>
-          <span data-testid="m3-breakeven" className="font-bold text-[var(--tone-emerald)] tabular-nums">
+          <span
+            data-testid="m3-breakeven"
+            className={`font-bold tabular-nums ${
+              econ.breakEvenPct > 75
+                ? "text-[var(--tone-rose)]"
+                : econ.breakEvenPct > 50
+                  ? "text-[var(--tone-amber)]"
+                  : "text-[var(--tone-emerald)]"
+            }`}
+          >
             Break-even: {econ.breakEvenPct}%
           </span>
         </CardHeader>

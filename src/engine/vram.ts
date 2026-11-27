@@ -71,19 +71,26 @@ export function calculateVramSizing(spec: ModelArchSpec, o: VramOptions = {}): V
   const bParam = PRECISION_BYTES[weightPrecision];
   if (bParam === undefined) throw new Error(`Unsupported weight_precision: ${weightPrecision}`);
 
-  const weightsGb = (spec.paramsBillion * 1e9 * bParam * numReplicas) / 1e9;
+  const safeSeqLen = Number.isFinite(seqLen) ? Math.max(0, seqLen) : 0;
+  const safeConcurrent = Number.isFinite(concurrentSeqs) ? Math.max(0, concurrentSeqs) : 0;
+  const safeGpuVram = Number.isFinite(gpuVramGb) ? Math.max(0, gpuVramGb) : 0;
+  const safeUtil = Number.isFinite(gpuMemoryUtilization) ? Math.min(1, Math.max(0, gpuMemoryUtilization)) : 0;
+  const safeReplicas = Number.isFinite(numReplicas) ? Math.max(1, Math.trunc(numReplicas)) : 1;
+
+  const weightsGb = (spec.paramsBillion * 1e9 * bParam * safeReplicas) / 1e9;
   const kvPerToken = computeKvCacheBytesPerToken(spec, kvPrecision);
-  const kvCacheGb = (kvPerToken * seqLen * concurrentSeqs * numReplicas) / 1e9;
+  const kvCacheGb = (kvPerToken * safeSeqLen * safeConcurrent * safeReplicas) / 1e9;
 
   let perReplicaOverhead = enforceEager ? 0.7 : 2.2;
-  if (numReplicas === 1 && !enforceEager) perReplicaOverhead = 2.5;
-  const overheadGb = perReplicaOverhead * numReplicas;
+  if (safeReplicas === 1 && !enforceEager) perReplicaOverhead = 2.5;
+  const overheadGb = perReplicaOverhead * safeReplicas;
 
   const totalVramGb = weightsGb + kvCacheGb + overheadGb;
   const totalVramGib = (totalVramGb * 1e9) / 1024 ** 3;
-  const usable = gpuVramGb * gpuMemoryUtilization;
+  const usable = safeGpuVram * safeUtil;
   const availForKv = Math.max(0, usable - weightsGb - overheadGb);
-  const maxConcurrent = Math.floor((availForKv * 1e9) / (kvPerToken * seqLen));
+  const bytesPerSeq = kvPerToken * safeSeqLen;
+  const maxConcurrent = bytesPerSeq > 0 ? Math.floor((availForKv * 1e9) / bytesPerSeq) : 0;
 
   return {
     weightsGb: round2(weightsGb),
@@ -94,6 +101,6 @@ export function calculateVramSizing(spec: ModelArchSpec, o: VramOptions = {}): V
     totalVramGib: round2(totalVramGib),
     fitsGpu: totalVramGb <= usable,
     maxConcurrentSeqsOnGpu: maxConcurrent,
-    maxConcurrentPerReplica: Math.floor(maxConcurrent / Math.max(1, numReplicas)),
+    maxConcurrentPerReplica: Math.floor(maxConcurrent / safeReplicas),
   };
 }

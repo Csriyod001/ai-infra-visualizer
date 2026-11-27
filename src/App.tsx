@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { getCachedChapterContent, loadChapterContent } from "@/lib/chapterLoader";
-import { useHandbookStore } from "@/store/useHandbookStore";
+import { getHashChapterId, useHandbookStore } from "@/store/useHandbookStore";
 import { TopBar } from "@/components/layout/TopBar";
 import { ChapterSidebar } from "@/components/layout/ChapterSidebar";
 import { ResizableSplitPane } from "@/components/layout/ResizableSplitPane";
@@ -20,20 +20,40 @@ export default function App() {
   const setActiveSection = useHandbookStore((s) => s.setActiveSection);
   const setMobileView = useHandbookStore((s) => s.setMobileView);
 
-  const [chapterContent, setChapterContent] = useState<string>(
-    () => getCachedChapterContent(activeChapterId) ?? "",
-  );
+  const [loadedChapter, setLoadedChapter] = useState<{ chapterId: string; content: string }>(() => ({
+    chapterId: activeChapterId,
+    content: getCachedChapterContent(activeChapterId) ?? "",
+  }));
+  const chapterContent = loadedChapter.chapterId === activeChapterId ? loadedChapter.content : "";
   const readerScrollRef = useRef<HTMLDivElement>(null);
+  const pendingHeadingRef = useRef<string | null>(null);
+  const scrollTimerRef = useRef<number | null>(null);
+  const suppressScrollSyncUntilRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  // Ensure mobile viewports (< 1024px) start with sidebar drawer closed
+  // Ensure mobile viewports (< 1024px) start and transition with sidebar drawer closed
   useEffect(() => {
     if (window.innerWidth < 1024 && useHandbookStore.getState().sidebarOpen) {
       setSidebarOpen(false);
     }
+    const mq = window.matchMedia?.("(max-width: 1023px)");
+    if (!mq) return;
+    const onViewportChange = (e: MediaQueryListEvent) => {
+      if (e.matches && useHandbookStore.getState().sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    };
+    mq.addEventListener?.("change", onViewportChange);
+    return () => mq.removeEventListener?.("change", onViewportChange);
   }, [setSidebarOpen]);
 
   // Close mobile drawer on Escape
@@ -47,17 +67,33 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [sidebarOpen, setSidebarOpen]);
 
+  // Sync URL hash changes (deep-links / browser Back & Forward)
+  useEffect(() => {
+    const onHashChange = () => {
+      const hashId = getHashChapterId();
+      if (hashId && hashId !== useHandbookStore.getState().activeChapterId) {
+        selectChapter(hashId);
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [selectChapter]);
+
   // Lazy-load chapter markdown content
   useEffect(() => {
     const cached = getCachedChapterContent(activeChapterId);
     if (cached !== null) {
-      setChapterContent(cached);
+      setLoadedChapter({ chapterId: activeChapterId, content: cached });
       return;
     }
     let cancelled = false;
-    loadChapterContent(activeChapterId).then((text) => {
-      if (!cancelled) setChapterContent(text);
-    });
+    loadChapterContent(activeChapterId)
+      .then((text) => {
+        if (!cancelled) setLoadedChapter({ chapterId: activeChapterId, content: text });
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedChapter({ chapterId: activeChapterId, content: "" });
+      });
     return () => {
       cancelled = true;
     };
@@ -65,9 +101,11 @@ export default function App() {
 
   const scrollToHeading = useCallback(
     (headingId: string) => {
+      suppressScrollSyncUntilRef.current = Date.now() + 800;
       setActiveSection(headingId);
       setMobileView("reader");
-      window.setTimeout(() => {
+      if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = window.setTimeout(() => {
         const container = readerScrollRef.current;
         if (!container) return;
         const target = container.querySelector<HTMLElement>(`#${CSS.escape(headingId)}`);
@@ -77,13 +115,21 @@ export default function App() {
     [setActiveSection, setMobileView],
   );
 
+  // Fulfill pending search-result heading jumps reliably after lazy chapter content loads
+  useEffect(() => {
+    const pending = pendingHeadingRef.current;
+    if (!pending || !chapterContent) return;
+    pendingHeadingRef.current = null;
+    scrollToHeading(pending);
+  }, [chapterContent, activeChapterId, scrollToHeading]);
+
   const handleSearchSelect = useCallback(
     (chapterId: string, headingId: string | null) => {
       if (chapterId !== activeChapterId) {
+        pendingHeadingRef.current = headingId;
         selectChapter(chapterId);
-      }
-      if (headingId) {
-        window.setTimeout(() => scrollToHeading(headingId), 120);
+      } else if (headingId) {
+        scrollToHeading(headingId);
       }
     },
     [activeChapterId, selectChapter, scrollToHeading],
@@ -120,6 +166,7 @@ export default function App() {
                   chapterId={activeChapterId}
                   content={chapterContent}
                   scrollContainerRef={readerScrollRef}
+                  suppressScrollSyncUntilRef={suppressScrollSyncUntilRef}
                 />
               ) : (
                 <div className="mx-auto max-w-[72ch] py-12 text-center text-sm text-muted-foreground">

@@ -3,7 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { maskThaiPii, pickEppEndpoint, simulateFailover, validateThaiIdChecksum } from "@/engine/m4Gateway";
+import {
+  extractThaiIdCandidates,
+  maskThaiPii,
+  pickEppEndpoint,
+  simulateFailover,
+  validateThaiIdChecksum,
+} from "@/engine/m4Gateway";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M4GatewaySim() {
@@ -34,7 +40,13 @@ export function M4GatewaySim() {
   }, [simPreset]);
 
   const pdpa = maskThaiPii(rawPrompt, strictChecksum);
-  const sampleChecksumOk = validateThaiIdChecksum("1-1007-01234-56-1");
+  const idCandidates = extractThaiIdCandidates(rawPrompt);
+  const checksumStatus =
+    idCandidates.length === 0
+      ? "N/A"
+      : idCandidates.every((id) => validateThaiIdChecksum(id))
+        ? "Valid"
+        : "Invalid Checksum";
 
   const epp = pickEppEndpoint(
     [
@@ -51,8 +63,8 @@ export function M4GatewaySim() {
       {/* 1. Pre-call PDPA Guardrail */}
       <Card className="gap-2.5 py-4 text-xs">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold text-[var(--tone-cyan)]">
-            1. Pre-Call PDPA Guardrail (Modulo-11: {String(sampleChecksumOk)})
+          <CardTitle data-testid="m4-checksum-status" className="text-xs font-bold text-[var(--tone-cyan)]">
+            1. Pre-Call PDPA Guardrail (Modulo-11: {checksumStatus})
           </CardTitle>
           <div className="flex items-center gap-2 text-[11px]">
             <Switch

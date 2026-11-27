@@ -48,6 +48,12 @@ export function M0RamBudgetSim() {
         ? "border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] text-[var(--tone-amber)]"
         : "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)]";
 
+  const clampInt = (raw: string, min: number, max: number) => {
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return min;
+    return Math.min(max, Math.max(min, Math.trunc(v)));
+  };
+
   return (
     <div className="space-y-4">
       <Card className="gap-3 py-4">
@@ -63,7 +69,9 @@ export function M0RamBudgetSim() {
           <Badge variant="outline" data-testid="m0-ram-status" className={`font-bold tabular-nums ${statusTone}`}>
             {res.status === "oom"
               ? `OOM FREEZE (${res.totalRamGb} GB)`
-              : `SAFE (${res.totalRamGb} / ${res.limitRamGb} GB)`}
+              : res.status === "tight"
+                ? `TIGHT (${res.totalRamGb} / ${res.limitRamGb} GB)`
+                : `SAFE (${res.totalRamGb} / ${res.limitRamGb} GB)`}
           </Badge>
         </CardHeader>
 
@@ -136,7 +144,7 @@ export function M0RamBudgetSim() {
                 min={0}
                 max={4}
                 value={vllm05b}
-                onChange={(e) => setVllm05b(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setVllm05b(clampInt(e.target.value, 0, 4))}
                 className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
               />
             </div>
@@ -151,7 +159,7 @@ export function M0RamBudgetSim() {
                 min={0}
                 max={4}
                 value={vllm15b}
-                onChange={(e) => setVllm15b(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setVllm15b(clampInt(e.target.value, 0, 4))}
                 className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
               />
             </div>
@@ -166,7 +174,7 @@ export function M0RamBudgetSim() {
                 min={0}
                 max={8}
                 value={mockPods}
-                onChange={(e) => setMockPods(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setMockPods(clampInt(e.target.value, 0, 8))}
                 className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
               />
             </div>

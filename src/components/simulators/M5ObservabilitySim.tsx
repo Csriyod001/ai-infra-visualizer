@@ -41,7 +41,9 @@ export function M5ObservabilitySim() {
     ttftP95Ms: waitingQueue > 5 ? 2950 : 420,
   });
 
-  const burnRate = computeBurnRate(1.44, 99.9);
+  const liveErrorRatePct =
+    waitingQueue > 5 || kvUsagePct > 85 ? 1.44 : waitingQueue > 0 || kvUsagePct > 70 ? 0.3 : 0.05;
+  const burnRate = computeBurnRate(liveErrorRatePct, 99.9);
   const frame = INC_2026_1111_TIMELINE[frameIdx];
 
   return (
@@ -171,9 +173,12 @@ export function M5ObservabilitySim() {
             value={[frameIdx]}
             onValueChange={([v]) => setFrameIdx(v)}
           />
-          <div className="grid grid-cols-2 gap-2 text-center text-[11px] tabular-nums sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 text-center text-[11px] tabular-nums sm:grid-cols-3">
             <div className="rounded-md border border-border bg-secondary/60 p-1.5">
               Pods: <b>{frame.replicas}</b>
+            </div>
+            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
+              Queue: <b>{frame.waitingQueue}</b>
             </div>
             <div className="rounded-md border border-border bg-secondary/60 p-1.5">
               APC Hit: <b>{frame.apcHitPct}%</b>
@@ -183,6 +188,9 @@ export function M5ObservabilitySim() {
             </div>
             <div className="rounded-md border border-border bg-secondary/60 p-1.5">
               TTFT: <b>{frame.ttftP95Ms}ms</b>
+            </div>
+            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
+              Preempts: <b>{frame.preemptions}</b>
             </div>
           </div>
           <p className="text-[11px] text-muted-foreground">{frame.summary}</p>

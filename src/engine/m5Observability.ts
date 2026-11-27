@@ -7,13 +7,24 @@ export function calculateKedaDesiredReplicas(input: {
   minReplicas?: number;
   maxReplicas?: number;
 }): { desired: number; t1: number; t2: number } {
-  const qThresh = input.queueThreshold ?? 5;
-  const kvThresh = input.kvThreshold ?? 0.8;
-  const minRep = input.minReplicas ?? 1;
-  const maxRep = input.maxReplicas ?? 3;
+  const qThresh =
+    Number.isFinite(input.queueThreshold) && (input.queueThreshold ?? 0) > 0
+      ? (input.queueThreshold as number)
+      : 5;
+  const kvThresh =
+    Number.isFinite(input.kvThreshold) && (input.kvThreshold ?? 0) > 0
+      ? (input.kvThreshold as number)
+      : 0.8;
+  const minRep = Number.isFinite(input.minReplicas) ? Math.max(1, Math.trunc(input.minReplicas as number)) : 1;
+  const maxRep = Number.isFinite(input.maxReplicas)
+    ? Math.max(minRep, Math.trunc(input.maxReplicas as number))
+    : Math.max(minRep, 3);
+  const currentRep = Number.isFinite(input.currentReplicas) ? Math.max(1, Math.trunc(input.currentReplicas)) : 1;
+  const waiting = Number.isFinite(input.waitingQueue) ? Math.max(0, input.waitingQueue) : 0;
+  const kv = Number.isFinite(input.kvCacheUsage) ? Math.max(0, input.kvCacheUsage) : 0;
 
-  const t1 = input.waitingQueue > 0 ? Math.ceil(input.waitingQueue / qThresh) : minRep;
-  const t2 = input.kvCacheUsage > 0 ? Math.ceil(input.currentReplicas * (input.kvCacheUsage / kvThresh)) : minRep;
+  const t1 = waiting > 0 ? Math.ceil(waiting / qThresh) : minRep;
+  const t2 = kv > 0 ? Math.ceil(currentRep * (kv / kvThresh)) : minRep;
   const desired = Math.min(maxRep, Math.max(minRep, t1, t2));
   return { desired, t1, t2 };
 }
@@ -31,7 +42,9 @@ export function evaluatePrometheusAlerts(snapshot: {
 }
 
 export function computeBurnRate(errorRatePct: number, sloPct = 99.9): number {
-  return Math.round((errorRatePct / Math.max(0.001, 100 - sloPct)) * 10) / 10;
+  const safeErr = Number.isFinite(errorRatePct) ? Math.max(0, errorRatePct) : 0;
+  const safeSlo = Number.isFinite(sloPct) ? Math.min(99.999, Math.max(0, sloPct)) : 99.9;
+  return Math.round((safeErr / Math.max(0.001, 100 - safeSlo)) * 10) / 10;
 }
 
 export interface IncidentFrame {

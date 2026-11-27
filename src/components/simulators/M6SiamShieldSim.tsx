@@ -130,7 +130,9 @@ export function M6SiamShieldSim() {
             </div>
             <div className="rounded-lg border border-border bg-secondary/60 p-2">
               <div className="text-[10px] text-muted-foreground">Batch 429 Shed</div>
-              <div className="font-bold text-[var(--tone-amber)]">{sim.batchShed429} / 15</div>
+              <div className="font-bold text-[var(--tone-amber)]">
+                {sim.batchShed429} / {sim.batchAccepted + sim.batchShed429}
+              </div>
             </div>
             <div className="rounded-lg border border-border bg-secondary/60 p-2">
               <div className="text-[10px] text-muted-foreground">KEDA Replicas</div>

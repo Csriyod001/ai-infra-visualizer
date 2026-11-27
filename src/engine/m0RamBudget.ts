@@ -37,13 +37,15 @@ export interface RamBudgetResult {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+const nonNegInt = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0);
+
 export function calculateRamBudget(input: RamBudgetInput): RamBudgetResult {
-  const prof = MACHINE_PROFILES[input.profile];
+  const prof = MACHINE_PROFILES[input.profile] ?? MACHINE_PROFILES["16gb"];
   const osKindGb = 3.8;
   const stackGb = input.includeStack ? 2.4 : 0;
-  const vllm05bGb = r2(input.vllmCpu05bPods * 2.4);
-  const vllm15bGb = r2(input.vllmCpu15bPods * 9.5);
-  const mockGb = r2(input.mockVllmPods * 0.08);
+  const vllm05bGb = r2(nonNegInt(input.vllmCpu05bPods) * 2.4);
+  const vllm15bGb = r2(nonNegInt(input.vllmCpu15bPods) * 9.5);
+  const mockGb = r2(nonNegInt(input.mockVllmPods) * 0.08);
   const totalRamGb = r2(osKindGb + stackGb + vllm05bGb + vllm15bGb + mockGb);
   const headroomGb = r2(prof.ramGb - totalRamGb);
 

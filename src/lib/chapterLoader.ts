@@ -138,11 +138,14 @@ export async function loadChapterContent(id: string): Promise<string> {
   if (inflight) return inflight;
 
   const loader = CHAPTER_LOADERS[id] ?? CHAPTER_LOADERS.m0;
-  const promise = loader().then((text) => {
-    contentCache.set(id, text);
-    inflightLoads.delete(id);
-    return text;
-  });
+  const promise = loader()
+    .then((text) => {
+      contentCache.set(id, text);
+      return text;
+    })
+    .finally(() => {
+      inflightLoads.delete(id);
+    });
   inflightLoads.set(id, promise);
   return promise;
 }

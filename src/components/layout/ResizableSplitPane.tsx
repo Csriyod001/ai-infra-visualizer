@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 interface ResizableSplitPaneProps {
@@ -12,10 +12,19 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
   const rightPaneOpen = useHandbookStore((s) => s.rightPaneOpen);
   const mobileView = useHandbookStore((s) => s.mobileView);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
+      dragCleanupRef.current?.();
       const onMove = (ev: PointerEvent) => {
         const el = containerRef.current;
         if (!el) return;
@@ -24,12 +33,18 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
         const pct = ((ev.clientX - rect.left) / rect.width) * 100;
         setSplitRatio(pct);
       };
-      const onUp = () => {
+      const cleanup = () => {
         window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointerup", cleanup);
+        window.removeEventListener("pointercancel", cleanup);
+        if (dragCleanupRef.current === cleanup) {
+          dragCleanupRef.current = null;
+        }
       };
+      dragCleanupRef.current = cleanup;
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointerup", cleanup);
+      window.addEventListener("pointercancel", cleanup);
     },
     [setSplitRatio],
   );
@@ -86,11 +101,15 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
         </div>
       )}
 
-      {/* Right Pane (Visualizer Stage) */}
-      {rightPaneOpen && (
+      {/* Right Pane (Visualizer Stage) — always available on mobile when Visualizer tab is active */}
+      {(rightPaneOpen || mobileView === "visualizer") && (
         <div
           className={`min-h-0 min-w-0 flex-1 overflow-hidden ${
-            mobileView === "visualizer" ? "flex" : "hidden lg:flex"
+            rightPaneOpen
+              ? mobileView === "visualizer"
+                ? "flex"
+                : "hidden lg:flex"
+              : "flex lg:hidden"
           }`}
         >
           {right}

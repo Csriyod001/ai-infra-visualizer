@@ -36,6 +36,10 @@ export interface EppBackendState {
   kvCacheUsage: number;
 }
 
+export function extractThaiIdCandidates(text: string): string[] {
+  return text.match(THAI_ID_RE) ?? [];
+}
+
 export function scoreEppBackend(
   b: Omit<EppBackendState, "id">,
   qMax = 32,
@@ -43,7 +47,11 @@ export function scoreEppBackend(
   wQueue = 3.0,
   wKv = 2.5,
 ): number {
-  const score = wPrefix * b.prefixHitRatio - wQueue * (b.waitingQueue / qMax) - wKv * b.kvCacheUsage;
+  const safeQMax = Number.isFinite(qMax) && qMax > 0 ? qMax : 32;
+  const safeHit = Number.isFinite(b.prefixHitRatio) ? Math.min(1, Math.max(0, b.prefixHitRatio)) : 0;
+  const safeQueue = Number.isFinite(b.waitingQueue) ? Math.max(0, b.waitingQueue) : 0;
+  const safeKv = Number.isFinite(b.kvCacheUsage) ? Math.min(1, Math.max(0, b.kvCacheUsage)) : 0;
+  const score = wPrefix * safeHit - wQueue * (safeQueue / safeQMax) - wKv * safeKv;
   return Math.round(score * 1000) / 1000;
 }
 
@@ -81,11 +89,15 @@ export function simulateFailover(input: {
   primaryHttp503: boolean;
   streamTimeoutMs?: number;
 }) {
-  const timeout = input.streamTimeoutMs ?? 3000;
-  const fallbackTriggered = input.primaryHttp503 || input.primaryLatencyMs > timeout;
+  const timeout =
+    Number.isFinite(input.streamTimeoutMs) && (input.streamTimeoutMs ?? 0) > 0
+      ? (input.streamTimeoutMs as number)
+      : 3000;
+  const latency = Number.isFinite(input.primaryLatencyMs) ? Math.max(0, input.primaryLatencyMs) : 0;
+  const fallbackTriggered = input.primaryHttp503 || latency > timeout;
   return {
     fallbackTriggered,
     routedBackend: fallbackTriggered ? "vllm-secondary-svc" : "vllm-primary-svc",
-    effectiveLatencyMs: input.primaryHttp503 ? timeout : Math.min(input.primaryLatencyMs, timeout),
+    effectiveLatencyMs: input.primaryHttp503 ? timeout : Math.min(latency, timeout),
   };
 }

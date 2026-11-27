@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, Check, Copy, Play, Plug, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,51 @@ export default function LiveBridgeModal() {
   const [labResult, setLabResult] = useState<BridgeLabRunResult | null>(null);
   const [metricsResp, setMetricsResp] = useState<BridgeVllmMetricsResponse | null>(null);
   const [parityRows, setParityRows] = useState<ParityCheckRow[] | null>(null);
+  const [parityError, setParityError] = useState<string | null>(null);
+  const [runningParity, setRunningParity] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  // Re-hydrate services & allowlisted labs if modal was closed and re-opened while connected
+  useEffect(() => {
+    if (!bridgeOpen || !bridgeConnected || labs.length > 0) return;
+    let cancelled = false;
+    setConnecting(true);
+    Promise.all([
+      checkBridgeHealth(bridgeUrl),
+      fetchBridgeServices(bridgeUrl),
+      fetchBridgeLabs(bridgeUrl),
+    ])
+      .then(([h, svc, labList]) => {
+        if (cancelled) return;
+        setHealth(h);
+        setServices(svc.services);
+        setLabs(labList.labs);
+        setConnectError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setBridgeConnected(false);
+        setHealth(null);
+        setServices([]);
+        setLabs([]);
+        setConnectError(
+          err instanceof Error ? err.message : "ไม่พบ Local FastAPI Bridge (กำลังทำงานในโหมด Standalone)",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setConnecting(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bridgeOpen, bridgeConnected, bridgeUrl, labs.length, setBridgeConnected]);
 
   const handleConnect = async () => {
     setConnecting(true);
@@ -114,6 +158,8 @@ export default function LiveBridgeModal() {
   };
 
   const handleRunParity = async () => {
+    setRunningParity(true);
+    setParityError(null);
     const vectors = [
       {
         label: "Llama-3.1-8B FP16 (S=8192, C=32)",
@@ -141,29 +187,35 @@ export default function LiveBridgeModal() {
       },
     ] as const;
 
-    const rows: ParityCheckRow[] = [];
-    for (const v of vectors) {
-      const ts = calculateVramSizing(MODEL_CATALOG[v.model_id], {
-        weightPrecision: v.weight_precision,
-        kvPrecision: v.kv_precision,
-        seqLen: v.seq_len,
-        concurrentSeqs: v.concurrent_seqs,
-        gpuVramGb: v.gpu_vram_gb,
-        gpuMemoryUtilization: v.gpu_memory_utilization,
-        numReplicas: v.num_replicas,
-        enforceEager: v.enforce_eager,
-      });
-      const py = await runPythonVramParity(bridgeUrl, v);
-      rows.push({
-        label: v.label,
-        tsTotalGb: ts.totalVramGb,
-        pyTotalGb: py.total_vram_gb,
-        tsFits: ts.fitsGpu,
-        pyFits: py.fits_gpu,
-        diffGb: Math.abs(Number((ts.totalVramGb - py.total_vram_gb).toFixed(2))),
-      });
+    try {
+      const rows: ParityCheckRow[] = [];
+      for (const v of vectors) {
+        const ts = calculateVramSizing(MODEL_CATALOG[v.model_id], {
+          weightPrecision: v.weight_precision,
+          kvPrecision: v.kv_precision,
+          seqLen: v.seq_len,
+          concurrentSeqs: v.concurrent_seqs,
+          gpuVramGb: v.gpu_vram_gb,
+          gpuMemoryUtilization: v.gpu_memory_utilization,
+          numReplicas: v.num_replicas,
+          enforceEager: v.enforce_eager,
+        });
+        const py = await runPythonVramParity(bridgeUrl, v);
+        rows.push({
+          label: v.label,
+          tsTotalGb: ts.totalVramGb,
+          pyTotalGb: py.total_vram_gb,
+          tsFits: ts.fitsGpu,
+          pyFits: py.fits_gpu,
+          diffGb: Math.abs(Number((ts.totalVramGb - py.total_vram_gb).toFixed(2))),
+        });
+      }
+      setParityRows(rows);
+    } catch (err) {
+      setParityError(err instanceof Error ? err.message : "Failed to verify Python VRAM parity");
+    } finally {
+      setRunningParity(false);
     }
-    setParityRows(rows);
   };
 
   return (
@@ -208,7 +260,15 @@ export default function LiveBridgeModal() {
                 id="bridge-url-input"
                 type="url"
                 value={bridgeUrl}
-                onChange={(e) => setBridgeUrl(e.target.value)}
+                onChange={(e) => {
+                  setBridgeUrl(e.target.value);
+                  if (bridgeConnected) {
+                    setBridgeConnected(false);
+                    setHealth(null);
+                    setServices([]);
+                    setLabs([]);
+                  }
+                }}
                 className="min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-1.5 font-mono text-xs text-foreground"
               />
               <Button
@@ -237,9 +297,14 @@ export default function LiveBridgeModal() {
                   variant="outline"
                   size="xs"
                   onClick={async () => {
-                    await navigator.clipboard.writeText("pnpm bridge:dev").catch(() => {});
-                    setCopiedCmd(true);
-                    window.setTimeout(() => setCopiedCmd(false), 1500);
+                    try {
+                      await navigator.clipboard?.writeText("pnpm bridge:dev");
+                      setCopiedCmd(true);
+                      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+                      copyTimerRef.current = window.setTimeout(() => setCopiedCmd(false), 1500);
+                    } catch {
+                      // ignore clipboard restrictions
+                    }
                   }}
                 >
                   {copiedCmd ? <Check className="h-3 w-3 text-[var(--tone-emerald)]" /> : <Copy className="h-3 w-3" />}
@@ -377,13 +442,19 @@ export default function LiveBridgeModal() {
                 type="button"
                 size="xs"
                 data-testid="bridge-run-parity"
-                disabled={!bridgeConnected}
+                disabled={!bridgeConnected || runningParity}
                 onClick={handleRunParity}
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Verify Python Parity
+                {runningParity ? "Verifying..." : "Verify Python Parity"}
               </Button>
             </div>
+
+            {parityError && (
+              <div className="rounded-lg border border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] p-2.5 text-[11px] text-[var(--tone-rose)]">
+                {parityError}
+              </div>
+            )}
 
             {parityRows && (
               <div data-testid="bridge-parity-result" className="space-y-2">

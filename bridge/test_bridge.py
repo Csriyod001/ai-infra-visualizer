@@ -91,3 +91,13 @@ def test_python_vram_parity_vectors():
     assert awq_resp.status_code == 200
     awq = awq_resp.json()
     assert awq["fits_gpu"] is True
+
+    bad_precision = client.post(
+        "/api/parity/vram",
+        json={
+            "model_id": "Qwen/Qwen2.5-7B-Instruct",
+            "weight_precision": "int2_invalid",
+            "kv_precision": "fp16",
+        },
+    )
+    assert bad_precision.status_code == 400

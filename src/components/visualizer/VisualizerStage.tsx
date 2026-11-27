@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Activity, Check, Copy, Layers, Network, Plug, Sparkles, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,12 +40,12 @@ function StageSkeleton({ label }: { label: string }) {
   );
 }
 
-function renderModuleSimulator(id: string) {
+function renderModuleSimulator(id: string, isActive: boolean) {
   switch (id) {
     case "m0":
       return <M0RamBudgetSim />;
     case "m1":
-      return <M1BoundedQueueSim />;
+      return <M1BoundedQueueSim isActive={isActive} />;
     case "m2":
       return <M2GpuLifecycleSim />;
     case "m3":
@@ -73,12 +73,20 @@ export function VisualizerStage() {
 
   const [stageTab, setStageTab] = useState<"simulator" | "topology">("simulator");
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleCopyVerify = async () => {
     try {
-      await navigator.clipboard.writeText(chapter.verifyCmd);
+      await navigator.clipboard?.writeText(chapter.verifyCmd);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
     } catch {
       // ignore clipboard restrictions
     }
@@ -90,9 +98,9 @@ export function VisualizerStage() {
       className="flex h-full w-full flex-col space-y-4 overflow-y-auto bg-background p-4"
     >
       {/* Module Telemetry Header */}
-      <Card className="gap-3 py-4">
-        <CardHeader className="px-4 py-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="shrink-0 gap-3 overflow-hidden py-4">
+        <CardHeader className="min-w-0 grid-cols-1 px-4 py-0">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge
                 variant="outline"
@@ -110,15 +118,16 @@ export function VisualizerStage() {
             <Badge
               variant="secondary"
               data-testid="synced-section-badge"
-              className="max-w-full truncate font-mono text-[11px] text-muted-foreground"
+              title={activeSectionId ?? "overview"}
+              className="min-w-0 max-w-full shrink font-mono text-[11px] text-muted-foreground"
             >
-              <Layers className="h-3 w-3 text-primary" aria-hidden="true" />
-              {activeSectionId ?? "overview"}
+              <Layers className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+              <span className="truncate">{activeSectionId ?? "overview"}</span>
             </Badge>
           </div>
           {presetSuggestion && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] px-2.5 py-1.5 text-[11px]">
-              <span className="text-foreground">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] px-2.5 py-1.5 text-[11px]">
+              <span className="min-w-0 text-foreground">
                 <b className="text-[var(--tone-cyan)]">Section Preset:</b> {presetSuggestion.description}
               </span>
               <Button
@@ -130,7 +139,7 @@ export function VisualizerStage() {
                   setStageTab("simulator");
                   applySimPreset(chapter.id, presetSuggestion.presetId);
                 }}
-                className="h-6 border-[var(--tone-cyan-border)] bg-card px-2 text-[10px] font-semibold text-[var(--tone-cyan)]"
+                className="h-6 shrink-0 border-[var(--tone-cyan-border)] bg-card px-2 text-[10px] font-semibold text-[var(--tone-cyan)]"
               >
                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                 Apply: {presetSuggestion.label}
@@ -172,18 +181,23 @@ export function VisualizerStage() {
         </CardContent>
       </Card>
 
-      {stageTab === "simulator" ? (
+      <div
+        hidden={stageTab !== "simulator"}
+        className={stageTab === "simulator" ? undefined : "hidden"}
+        data-testid="stage-simulator-panel"
+      >
         <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator...`} />}>
-          {renderModuleSimulator(chapter.id)}
+          {renderModuleSimulator(chapter.id, stageTab === "simulator")}
         </Suspense>
-      ) : (
+      </div>
+      {stageTab === "topology" && (
         <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology...`} />}>
           <TopologyCanvas chapterId={chapter.id} chapterCode={chapter.code} topo={topo} />
         </Suspense>
       )}
 
       {/* Canonical Verify Command */}
-      <Card className="gap-2 py-3.5">
+      <Card className="shrink-0 gap-2 py-3.5">
         <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
           <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold">
             <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />

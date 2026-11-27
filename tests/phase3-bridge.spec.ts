@@ -86,6 +86,14 @@ test.describe("phase 3 live FastAPI bridge integration", () => {
     await page.getByTestId("bridge-run-parity").click();
     await expect(page.getByTestId("bridge-parity-result")).toContainText("EXACT MATCH (0.00 GB diff)");
 
+    // Close and re-open Bridge modal -> labs re-hydrate automatically instead of rendering blank
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("bridge-status-badge")).toBeHidden();
+    await page.getByTestId("bridge-trigger").click();
+    await expect(page.getByTestId("bridge-status-badge")).toContainText("Bridge Live");
+    await page.getByRole("tab", { name: "Python Labs" }).click();
+    await expect(page.getByTestId("bridge-run-m6-capstone")).toBeVisible({ timeout: 10_000 });
+
     expect(errors).toEqual([]);
   });
 });

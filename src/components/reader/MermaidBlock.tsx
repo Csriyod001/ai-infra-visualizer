@@ -9,6 +9,7 @@ interface MermaidBlockProps {
 
 let mermaidModulePromise: Promise<typeof import("mermaid")> | null = null;
 let renderQueue: Promise<void> = Promise.resolve();
+let renderSeq = 0;
 
 function getMermaid() {
   if (!mermaidModulePromise) {
@@ -23,11 +24,20 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
   const theme = useHandbookStore((s) => s.theme);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [inView, setInView] = useState(false);
   const [svg, setSvg] = useState<string>("");
   const [showSource, setShowSource] = useState(false);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -62,21 +72,42 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
         const { default: mermaid } = await getMermaid();
         if (cancelled) return;
 
+        const isDark = theme === "dark";
         mermaid.initialize({
           startOnLoad: false,
           suppressErrorRendering: true,
-          securityLevel: "loose",
-          theme: theme === "dark" ? "dark" : "default",
+          securityLevel: "strict",
+          theme: isDark ? "dark" : "default",
+          themeVariables: isDark
+            ? {
+                background: "#111827",
+                primaryColor: "#1e293b",
+                primaryTextColor: "#f1f5f9",
+                primaryBorderColor: "#38bdf8",
+                lineColor: "#94a3b8",
+                secondaryColor: "#0f172a",
+                tertiaryColor: "#1e293b",
+                edgeLabelBackground: "#1e293b",
+                clusterBkg: "#0f172a",
+                clusterBorder: "#475569",
+                textColor: "#f1f5f9",
+              }
+            : {
+                edgeLabelBackground: "#f1f5f9",
+                textColor: "#0f172a",
+              },
           fontFamily: '"Noto Sans Thai Variable", "Noto Sans Thai", "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif',
         });
 
-        const res = await mermaid.render(`${safeId}-${theme}`, code);
+        renderSeq += 1;
+        const res = await mermaid.render(`${safeId}-${theme}-${renderSeq}`, code);
         if (!cancelled) {
           setSvg(res.svg);
         }
       })
       .catch(() => {
         if (!cancelled) {
+          setSvg("");
           setFailed(true);
         }
       });
@@ -88,9 +119,10 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard?.writeText(code);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
     } catch {
       // ignore clipboard errors
     }
@@ -108,15 +140,17 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
           Architecture Diagram (Mermaid)
         </span>
         <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => setShowSource((v) => !v)}
-          >
-            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-            {showSource ? "Diagram" : "Source"}
-          </Button>
+          {!failed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => setShowSource((v) => !v)}
+            >
+              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {showSource ? "Diagram" : "Source"}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -133,12 +167,22 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
         </div>
       </div>
 
-      {showSource || failed ? (
+      {failed ? (
+        <div data-testid="mermaid-fallback" className="space-y-2 p-4">
+          <div className="rounded-lg border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] px-3 py-1.5 text-xs font-medium text-[var(--tone-amber)]">
+            ไม่สามารถเรนเดอร์แผนภาพ Mermaid ได้ — แสดงซอร์สโค้ดแทน
+          </div>
+          <pre className="overflow-x-auto rounded-lg border border-border bg-[var(--code-bg)] p-3 text-xs leading-relaxed text-foreground">
+            <code className="font-mono">{code}</code>
+          </pre>
+        </div>
+      ) : showSource ? (
         <pre className="overflow-x-auto p-4 text-xs leading-relaxed text-foreground">
           <code className="font-mono">{code}</code>
         </pre>
       ) : svg ? (
         <div
+          data-testid="mermaid-svg"
           className="flex justify-center overflow-x-auto p-4 [&_svg]:h-auto [&_svg]:max-w-full"
           dangerouslySetInnerHTML={{ __html: svg }}
         />

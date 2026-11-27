@@ -14,14 +14,18 @@ export interface QueueMetrics {
 }
 
 export function computeQueueMetrics(input: QueueInput): QueueMetrics {
-  const capacityRps = Math.round((input.maxConcurrent / Math.max(0.05, input.serviceSec)) * 100) / 100;
-  const acceptedRps = Math.round(Math.min(input.arrivalRate, capacityRps) * 100) / 100;
-  const overflow = Math.max(0, input.arrivalRate - capacityRps);
+  const arrivalRate = Number.isFinite(input.arrivalRate) ? Math.max(0, input.arrivalRate) : 0;
+  const maxConcurrent = Number.isFinite(input.maxConcurrent) ? Math.max(0, input.maxConcurrent) : 0;
+  const serviceSec = Number.isFinite(input.serviceSec) ? Math.max(0.05, input.serviceSec) : 0.05;
+
+  const capacityRps = Math.round((maxConcurrent / serviceSec) * 100) / 100;
+  const acceptedRps = Math.round(Math.min(arrivalRate, capacityRps) * 100) / 100;
+  const overflow = Math.max(0, arrivalRate - capacityRps);
   const shedRps = input.bounded ? Math.round(overflow * 100) / 100 : 0;
   const backlogPerSec = input.bounded ? 0 : Math.round(overflow * 100) / 100;
   const expectedLatencyMs = input.bounded
-    ? Math.round(input.serviceSec * 1000)
-    : Math.round((input.serviceSec + backlogPerSec * 0.625) * 1000);
+    ? Math.round(serviceSec * 1000)
+    : Math.round((serviceSec + backlogPerSec * 0.625) * 1000);
 
   return { capacityRps, acceptedRps, shedRps, backlogPerSec, expectedLatencyMs };
 }

@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { SlugRegistry } from "@/lib/markdown";
+import { SlugRegistry, preprocessHandbookMath, slugifyHeading } from "@/lib/markdown";
 import { useHandbookStore } from "@/store/useHandbookStore";
 import { CodeBlock } from "./CodeBlock";
 import { MermaidBlock } from "./MermaidBlock";
@@ -20,6 +20,43 @@ function getHastText(node: HastNode): string {
   if (node.type === "text" && typeof node.value === "string") return node.value;
   if (!Array.isArray(node.children)) return "";
   return node.children.map(getHastText).join("");
+}
+
+const SAFE_BR_SEQUENCE_RE = /^(?:<br\s*\/?>\s*)+$/i;
+const SAFE_BR_TOKEN_RE = /<br\s*\/?>/gi;
+
+/**
+ * Safely converts standalone `<br>` / `<br/>` / `<br />` raw HTML nodes into real `<br />`
+ * elements without enabling `rehype-raw`, keeping all other HTML inert (zero XSS).
+ */
+export function rehypeSafeLineBreaks() {
+  return (tree: HastNode) => {
+    const walk = (node: HastNode) => {
+      if (!Array.isArray(node.children)) return;
+      for (let i = 0; i < node.children.length; i++) {
+        const child = node.children[i];
+        if (
+          child.type === "raw" &&
+          typeof child.value === "string" &&
+          SAFE_BR_SEQUENCE_RE.test(child.value.trim())
+        ) {
+          const matches = child.value.match(SAFE_BR_TOKEN_RE);
+          const count = matches ? matches.length : 1;
+          const brNodes: HastNode[] = Array.from({ length: count }, () => ({
+            type: "element",
+            tagName: "br",
+            properties: {},
+            children: [],
+          }));
+          node.children.splice(i, 1, ...brNodes);
+          i += brNodes.length - 1;
+        } else {
+          walk(child);
+        }
+      }
+    };
+    walk(tree);
+  };
 }
 
 /** Deterministic H2/H3 ID generator matching extractHeadings() (React 19 StrictMode safe). */
@@ -46,15 +83,18 @@ interface MarkdownRendererProps {
   chapterId: string;
   content: string;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  suppressScrollSyncUntilRef?: React.RefObject<number>;
 }
 
 export function MarkdownRenderer({
   chapterId,
   content,
   scrollContainerRef,
+  suppressScrollSyncUntilRef,
 }: MarkdownRendererProps) {
   const setActiveSection = useHandbookStore((s) => s.setActiveSection);
   const articleRef = useRef<HTMLElement>(null);
+  const localSuppressUntilRef = useRef<number>(0);
 
   // Scroll to top when chapter changes
   useEffect(() => {
@@ -74,6 +114,13 @@ export function MarkdownRenderer({
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (container.offsetParent === null) return;
+        const suppressUntil = Math.max(
+          localSuppressUntilRef.current,
+          suppressScrollSyncUntilRef?.current ?? 0,
+        );
+        if (Date.now() < suppressUntil) return;
+
         const visible = entries
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -83,18 +130,19 @@ export function MarkdownRenderer({
       },
       {
         root: container,
-        rootMargin: "-10% 0px -70% 0px",
+        rootMargin: "0px 0px -70% 0px",
         threshold: 0,
       },
     );
 
     for (const h of headings) observer.observe(h);
     return () => observer.disconnect();
-  }, [chapterId, content, scrollContainerRef, setActiveSection]);
+  }, [chapterId, content, scrollContainerRef, setActiveSection, suppressScrollSyncUntilRef]);
 
+  const normalizedContent = useMemo(() => preprocessHandbookMath(content), [content]);
   const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);
   const rehypePlugins = useMemo(
-    () => [rehypeHeadingIds, [rehypeKatex, { strict: false, throwOnError: false }] as const],
+    () => [rehypeSafeLineBreaks, rehypeHeadingIds, [rehypeKatex, { strict: false, throwOnError: false }] as const],
     [],
   );
 
@@ -112,7 +160,7 @@ export function MarkdownRenderer({
               const match = /language-([^\s]+)/.exec(cls);
               const lang = match ? match[1] : "text";
               if (lang === "mermaid") {
-                return <MermaidBlock code={raw} />;
+                return <MermaidBlock key={raw} code={raw} />;
               }
               return <CodeBlock code={raw} language={lang} />;
             }
@@ -169,9 +217,27 @@ export function MarkdownRenderer({
                   href={href}
                   onClick={(e) => {
                     e.preventDefault();
-                    const id = decodeURIComponent(href.slice(1));
-                    const target = articleRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
-                    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    let id = href.slice(1);
+                    try {
+                      id = decodeURIComponent(id);
+                    } catch {
+                      // fallback to raw fragment if malformed percent-encoding
+                    }
+                    const container = articleRef.current;
+                    if (!container) return;
+                    const normalizedId = slugifyHeading(id);
+                    const target =
+                      container.querySelector<HTMLElement>(`#${CSS.escape(id)}`) ??
+                      container.querySelector<HTMLElement>(`#${CSS.escape(normalizedId)}`);
+                    if (target) {
+                      const until = Date.now() + 800;
+                      localSuppressUntilRef.current = until;
+                      if (suppressScrollSyncUntilRef) {
+                        suppressScrollSyncUntilRef.current = until;
+                      }
+                      setActiveSection(target.id);
+                      target.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
                   }}
                   className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                 >
@@ -190,7 +256,7 @@ export function MarkdownRenderer({
           },
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </article>
   );

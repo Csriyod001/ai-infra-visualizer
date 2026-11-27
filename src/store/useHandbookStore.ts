@@ -42,11 +42,16 @@ interface HandbookState {
 }
 
 const VALID_IDS = new Set(["m0", "m1", "m2", "m3", "m4", "m5", "m6"]);
+let presetNonce = 0;
+
+export function getHashChapterId(): string | null {
+  if (typeof window === "undefined") return null;
+  const h = window.location.hash.replace(/^#/, "").toLowerCase();
+  return VALID_IDS.has(h) ? h : null;
+}
 
 function initialChapterFromHash(): string {
-  if (typeof window === "undefined") return "m0";
-  const h = window.location.hash.replace(/^#/, "").toLowerCase();
-  return VALID_IDS.has(h) ? h : "m0";
+  return getHashChapterId() ?? "m0";
 }
 
 function initialSidebarOpen(): boolean {
@@ -78,7 +83,7 @@ export const useHandbookStore = create<HandbookState>()(
         if (typeof window !== "undefined") {
           window.history.replaceState(null, "", `#${nextId}`);
         }
-        set({ activeChapterId: nextId, activeSectionId: null });
+        set({ activeChapterId: nextId, activeSectionId: null, simPreset: null });
       },
       setActiveSection: (activeSectionId) => set({ activeSectionId }),
       toggleComplete: (id) =>
@@ -95,7 +100,10 @@ export const useHandbookStore = create<HandbookState>()(
             [cardId]: !s.masteredCards[cardId],
           },
         })),
-      setSplitRatio: (ratio) => set({ splitRatio: Math.min(72, Math.max(35, Math.round(ratio))) }),
+      setSplitRatio: (ratio) => {
+        if (!Number.isFinite(ratio)) return;
+        set({ splitRatio: Math.min(72, Math.max(35, Math.round(ratio))) });
+      },
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       setRightPaneOpen: (rightPaneOpen) => set({ rightPaneOpen }),
       setMobileView: (mobileView) => set({ mobileView }),
@@ -103,10 +111,18 @@ export const useHandbookStore = create<HandbookState>()(
       setBridgeOpen: (bridgeOpen) => set({ bridgeOpen }),
       setBridgeConnected: (bridgeConnected) => set({ bridgeConnected }),
       applySimPreset: (chapterId, presetId) =>
-        set({ simPreset: { chapterId, presetId, nonce: Date.now() + Math.random() } }),
+        set({ simPreset: { chapterId, presetId, nonce: ++presetNonce } }),
     }),
     {
       name: "ai-infra-visualizer-v1",
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<HandbookState>) };
+        const hashId = getHashChapterId();
+        if (hashId) {
+          merged.activeChapterId = hashId;
+        }
+        return merged;
+      },
       partialize: (s) => ({
         theme: s.theme,
         activeChapterId: s.activeChapterId,

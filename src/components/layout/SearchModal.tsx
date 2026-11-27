@@ -37,11 +37,22 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
 
   useEffect(() => {
     if (!searchOpen) return;
+    let cancelled = false;
     setQuery("");
-    window.setTimeout(() => inputRef.current?.focus(), 20);
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 20);
     if (!chapters) {
-      loadAllChaptersForSearch().then(setChapters);
+      loadAllChaptersForSearch()
+        .then((loaded) => {
+          if (!cancelled) setChapters(loaded);
+        })
+        .catch(() => {
+          if (!cancelled) setChapters([]);
+        });
     }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(focusTimer);
+    };
   }, [searchOpen, chapters]);
 
   const results = useMemo(
