@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,8 +11,16 @@ import {
   computeDodScore,
   simulateSiamShield,
 } from "@/engine/m6Siamshield";
+import { useHandbookStore } from "@/store/useHandbookStore";
+
+type ModuleFilter = "ALL" | "M1" | "M2" | "M3" | "M4" | "M5" | "M6";
+const MODULE_FILTERS: ModuleFilter[] = ["ALL", "M1", "M2", "M3", "M4", "M5", "M6"];
 
 export function M6SiamShieldSim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
+  const masteredCards = useHandbookStore((s) => s.masteredCards);
+  const toggleMasteredCard = useHandbookStore((s) => s.toggleMasteredCard);
+
   const [batchFlood, setBatchFlood] = useState(false);
   const [piiAttack, setPiiAttack] = useState(true);
   const [primaryBlackhole, setPrimaryBlackhole] = useState(false);
@@ -25,12 +34,37 @@ export function M6SiamShieldSim() {
     dod5: "strong",
   });
   const [autoFails, setAutoFails] = useState<Record<string, boolean>>({});
+  const [moduleFilter, setModuleFilter] = useState<ModuleFilter>("ALL");
   const [cardIdx, setCardIdx] = useState(0);
   const [showAns, setShowAns] = useState(false);
 
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m6") return;
+    if (simPreset.presetId === "perfect-storm") {
+      setBatchFlood(true);
+      setPiiAttack(true);
+      setPrimaryBlackhole(true);
+      setKvSurge(true);
+    } else if (simPreset.presetId === "dod-check") {
+      setAutoFails({});
+    }
+  }, [simPreset]);
+
+  const filteredCards = useMemo(
+    () =>
+      moduleFilter === "ALL"
+        ? INTERVIEW_CARDS
+        : INTERVIEW_CARDS.filter((c) => c.module === moduleFilter),
+    [moduleFilter],
+  );
+
+  const safeIdx = cardIdx % filteredCards.length;
+  const card = filteredCards[safeIdx] ?? INTERVIEW_CARDS[0];
+  const masteredCount = INTERVIEW_CARDS.filter((c) => !!masteredCards[c.id]).length;
+  const isCardMastered = !!masteredCards[card.id];
+
   const sim = simulateSiamShield({ batchFlood, piiAttack, primaryBlackhole, kvSurge });
   const dod = computeDodScore(dodLevels, autoFails);
-  const card = INTERVIEW_CARDS[cardIdx];
 
   return (
     <div className="space-y-4">
@@ -170,12 +204,21 @@ export function M6SiamShieldSim() {
         </CardContent>
       </Card>
 
-      {/* 3. Interview Defense Flashcards */}
-      <Card className="gap-2 py-4 text-xs">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold">
-            Interview Defense ({card.module} · {cardIdx + 1}/{INTERVIEW_CARDS.length})
-          </CardTitle>
+      {/* 3. 29 Interview Defense Flashcards */}
+      <Card className="gap-2.5 py-4 text-xs">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
+          <div className="flex items-center gap-2">
+            <CardTitle data-testid="m6-cards-header" className="text-xs font-bold">
+              Interview Defense ({card.module} · {safeIdx + 1}/{filteredCards.length})
+            </CardTitle>
+            <Badge
+              variant="outline"
+              data-testid="m6-mastered-count"
+              className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] text-[10px] font-bold tabular-nums"
+            >
+              {masteredCount}/{INTERVIEW_CARDS.length} Mastered
+            </Badge>
+          </div>
           <div className="flex gap-1">
             <Button
               type="button"
@@ -183,7 +226,7 @@ export function M6SiamShieldSim() {
               variant="outline"
               onClick={() => {
                 setShowAns(false);
-                setCardIdx((i) => (i - 1 + INTERVIEW_CARDS.length) % INTERVIEW_CARDS.length);
+                setCardIdx((i) => (i - 1 + filteredCards.length) % filteredCards.length);
               }}
             >
               Prev
@@ -194,24 +237,65 @@ export function M6SiamShieldSim() {
               variant="outline"
               onClick={() => {
                 setShowAns(false);
-                setCardIdx((i) => (i + 1) % INTERVIEW_CARDS.length);
+                setCardIdx((i) => (i + 1) % filteredCards.length);
               }}
             >
               Next
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="space-y-2 px-4 py-0">
+
+        <CardContent className="space-y-2.5 px-4 py-0">
+          <div className="flex flex-wrap gap-1">
+            {MODULE_FILTERS.map((mod) => (
+              <Button
+                key={mod}
+                type="button"
+                size="xs"
+                variant={moduleFilter === mod ? "default" : "outline"}
+                data-testid={`m6-filter-${mod.toLowerCase()}`}
+                onClick={() => {
+                  setModuleFilter(mod);
+                  setCardIdx(0);
+                  setShowAns(false);
+                }}
+                className="h-6 px-2 text-[10px]"
+              >
+                {mod === "ALL" ? `All (${INTERVIEW_CARDS.length})` : mod}
+              </Button>
+            ))}
+          </div>
+
           <p className="font-semibold text-foreground">{card.q}</p>
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            onClick={() => setShowAns((s) => !s)}
-            className="h-auto p-0 text-[11px] font-semibold"
-          >
-            {showAns ? "ซ่อนเฉลย" : "เปิดดูเฉลย Strong Mid-Level"}
-          </Button>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              onClick={() => setShowAns((s) => !s)}
+              className="h-auto p-0 text-[11px] font-semibold"
+            >
+              {showAns ? "ซ่อนเฉลย" : "เปิดดูเฉลย Strong Mid-Level"}
+            </Button>
+
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              data-testid="m6-toggle-mastered"
+              onClick={() => toggleMasteredCard(card.id)}
+              className={
+                isCardMastered
+                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
+                  : ""
+              }
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {isCardMastered ? "Mastered" : "Mark Mastered"}
+            </Button>
+          </div>
+
           {showAns && (
             <p className="rounded-lg border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] p-2.5 text-[11px] font-medium text-[var(--tone-emerald)]">
               {card.a}

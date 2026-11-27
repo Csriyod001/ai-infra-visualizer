@@ -1,0 +1,16 @@
+[project]
+name = "ai-infra-live-bridge"
+version = "0.1.0"
+description = "Optional local read-only FastAPI bridge for AI Infra Interactive Visualizer"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn>=0.32.0",
+  "httpx>=0.28.0",
+  "pydantic>=2.9.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+]

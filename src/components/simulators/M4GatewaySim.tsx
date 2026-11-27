@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { maskThaiPii, pickEppEndpoint, simulateFailover, validateThaiIdChecksum } from "@/engine/m4Gateway";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M4GatewaySim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [rawPrompt, setRawPrompt] = useState("ตรวจสอบลูกค้า 1-1007-01234-56-1 โทร 081-234-5678");
   const [strictChecksum, setStrictChecksum] = useState(false);
 
@@ -17,6 +19,19 @@ export function M4GatewaySim() {
 
   const [primaryLatencyMs, setPrimaryLatencyMs] = useState(120);
   const [primary503, setPrimary503] = useState(false);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m4") return;
+    if (simPreset.presetId === "pdpa-strict") {
+      setStrictChecksum(true);
+    } else if (simPreset.presetId === "epp-sheddable") {
+      setCriticality("Sheddable");
+      setPod1Kv(91);
+      setPod2Kv(89);
+    } else if (simPreset.presetId === "failover-spike") {
+      setPrimaryLatencyMs(3500);
+    }
+  }, [simPreset]);
 
   const pdpa = maskThaiPii(rawPrompt, strictChecksum);
   const sampleChecksumOk = validateThaiIdChecksum("1-1007-01234-56-1");

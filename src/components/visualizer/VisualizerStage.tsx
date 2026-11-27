@@ -1,10 +1,11 @@
 import { lazy, Suspense, useState } from "react";
-import { Activity, Check, Copy, Layers, Network, Terminal } from "lucide-react";
+import { Activity, Check, Copy, Layers, Network, Plug, Sparkles, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getChapterMetaById } from "@/lib/chapterLoader";
+import { getSectionPresetSuggestion } from "@/lib/sectionPresets";
 import { useHandbookStore } from "@/store/useHandbookStore";
 import { MODULE_TOPOLOGIES } from "./moduleTopologies";
 
@@ -63,9 +64,12 @@ function renderModuleSimulator(id: string) {
 export function VisualizerStage() {
   const activeChapterId = useHandbookStore((s) => s.activeChapterId);
   const activeSectionId = useHandbookStore((s) => s.activeSectionId);
+  const applySimPreset = useHandbookStore((s) => s.applySimPreset);
+  const setBridgeOpen = useHandbookStore((s) => s.setBridgeOpen);
 
   const chapter = getChapterMetaById(activeChapterId);
   const topo = MODULE_TOPOLOGIES[chapter.id] ?? MODULE_TOPOLOGIES.m0;
+  const presetSuggestion = getSectionPresetSuggestion(chapter.id, activeSectionId);
 
   const [stageTab, setStageTab] = useState<"simulator" | "topology">("simulator");
   const [copied, setCopied] = useState(false);
@@ -112,6 +116,27 @@ export function VisualizerStage() {
               {activeSectionId ?? "overview"}
             </Badge>
           </div>
+          {presetSuggestion && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] px-2.5 py-1.5 text-[11px]">
+              <span className="text-foreground">
+                <b className="text-[var(--tone-cyan)]">Section Preset:</b> {presetSuggestion.description}
+              </span>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                data-testid="apply-section-preset"
+                onClick={() => {
+                  setStageTab("simulator");
+                  applySimPreset(chapter.id, presetSuggestion.presetId);
+                }}
+                className="h-6 border-[var(--tone-cyan-border)] bg-card px-2 text-[10px] font-semibold text-[var(--tone-cyan)]"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Apply: {presetSuggestion.label}
+              </Button>
+            </div>
+          )}
         </CardHeader>
 
         <CardContent className="flex flex-col gap-3 px-4 py-0 sm:flex-row sm:items-center sm:justify-between">
@@ -164,14 +189,20 @@ export function VisualizerStage() {
             <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Lab Verification ({chapter.labDir})
           </CardTitle>
-          <Button type="button" variant="outline" size="xs" onClick={handleCopyVerify}>
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-[var(--tone-emerald)]" aria-hidden="true" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {copied ? "Copied" : "Copy"}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button type="button" variant="outline" size="xs" onClick={() => setBridgeOpen(true)}>
+              <Plug className="h-3.5 w-3.5" aria-hidden="true" />
+              Run in Bridge
+            </Button>
+            <Button type="button" variant="outline" size="xs" onClick={handleCopyVerify}>
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-[var(--tone-emerald)]" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="px-4 py-0">
           <pre className="overflow-x-auto rounded-lg border border-border bg-[var(--code-bg)] p-2.5 font-mono text-xs text-foreground">

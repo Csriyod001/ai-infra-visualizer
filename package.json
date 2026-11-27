@@ -9,7 +9,10 @@
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bridge:dev": "cd bridge && uv run uvicorn app:app --host 127.0.0.1 --port 8787 --reload",
+    "bridge:test": "cd bridge && uv run pytest -v",
+    "verify:all": "pnpm typecheck && pnpm test --run && pnpm bridge:test && pnpm build && pnpm test:e2e"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

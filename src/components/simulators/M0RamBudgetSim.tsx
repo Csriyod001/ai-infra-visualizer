@@ -1,16 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { MACHINE_PROFILES, calculateRamBudget, type MachineProfileId } from "@/engine/m0RamBudget";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M0RamBudgetSim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [profile, setProfile] = useState<MachineProfileId>("16gb");
   const [includeStack, setIncludeStack] = useState(true);
   const [vllm05b, setVllm05b] = useState(0);
   const [vllm15b, setVllm15b] = useState(0);
   const [mockPods, setMockPods] = useState(2);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m0") return;
+    if (simPreset.presetId === "oom-trap") {
+      setProfile("16gb");
+      setIncludeStack(true);
+      setVllm05b(0);
+      setVllm15b(2);
+      setMockPods(0);
+    } else if (simPreset.presetId === "mock-safe") {
+      setProfile("16gb");
+      setIncludeStack(true);
+      setVllm05b(0);
+      setVllm15b(0);
+      setMockPods(2);
+    }
+  }, [simPreset]);
 
   const res = calculateRamBudget({
     profile,

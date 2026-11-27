@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { COLD_START_COMPARISON, computeProbes, computeQueueMetrics } from "@/engine/m1Queue";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 interface Particle {
   x: number;
@@ -15,12 +16,25 @@ interface Particle {
 }
 
 export function M1BoundedQueueSim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [arrivalRate, setArrivalRate] = useState(50);
   const [maxConcurrent, setMaxConcurrent] = useState(8);
   const [bounded, setBounded] = useState(true);
   const [hfWritable, setHfWritable] = useState(true);
   const [running, setRunning] = useState(true);
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m1") return;
+    if (simPreset.presetId === "hf-unmount") {
+      setHfWritable(false);
+    } else if (simPreset.presetId === "bounded-429") {
+      setArrivalRate(50);
+      setMaxConcurrent(8);
+      setBounded(true);
+      setHfWritable(true);
+    }
+  }, [simPreset]);
 
   const metrics = computeQueueMetrics({ arrivalRate, maxConcurrent, serviceSec: 0.5, bounded });
   const probes = computeProbes({

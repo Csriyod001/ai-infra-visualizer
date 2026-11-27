@@ -1,16 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { computeKvPool, computeUnitEconomics, simulatePagedAttention } from "@/engine/m3Vllm";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M3PagedAttentionSim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [config, setConfig] = useState<"A" | "C">("C");
   const [enableApc, setEnableApc] = useState(true);
   const [activeSeqs, setActiveSeqs] = useState(16);
   const [utilPct, setUtilPct] = useState(50);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m3") return;
+    if (simPreset.presetId === "config-a") {
+      setConfig("A");
+      setEnableApc(false);
+      setActiveSeqs(20);
+    } else if (simPreset.presetId === "config-c") {
+      setConfig("C");
+      setEnableApc(true);
+      setActiveSeqs(16);
+    }
+  }, [simPreset]);
 
   const isAwq = config === "C";
   const totalBlocks = isAwq ? 64 : 16;

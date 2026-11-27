@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { MODEL_CATALOG, calculateVramSizing } from "@/engine/vram";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 const PRESETS = [
   { id: "llama-fp16", label: "Llama-3.1-8B FP16", modelKey: "meta-llama/Llama-3.1-8B-Instruct", weightPrecision: "fp16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 1.0, enforceEager: false },
@@ -20,6 +21,7 @@ const LIFECYCLE_PHASES = [
 ] as const;
 
 export function M2GpuLifecycleSim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [presetId, setPresetId] = useState<string>("qwen-awq");
   const [seqLen, setSeqLen] = useState(4096);
   const [concurrency, setConcurrency] = useState(32);
@@ -29,6 +31,24 @@ export function M2GpuLifecycleSim() {
   const [phaseIdx, setPhaseIdx] = useState(0);
   const [noStartupProbe, setNoStartupProbe] = useState(false);
   const [zeroSpareSurge, setZeroSpareSurge] = useState(false);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m2") return;
+    if (simPreset.presetId === "llama-fp16") {
+      setPresetId("llama-fp16");
+      setSeqLen(8192);
+    } else if (simPreset.presetId === "qwen-awq") {
+      setPresetId("qwen-awq");
+      setSeqLen(4096);
+    } else if (simPreset.presetId === "rtx4050") {
+      setPresetId("rtx4050");
+      setSeqLen(2048);
+      setEnforceEager(true);
+    } else if (simPreset.presetId === "zero-spare") {
+      setZeroSpareSurge(true);
+      setPhaseIdx(2);
+    }
+  }, [simPreset]);
 
   const preset = PRESETS.find((p) => p.id === presetId) ?? PRESETS[2];
   const res = calculateVramSizing(MODEL_CATALOG[preset.modelKey], {

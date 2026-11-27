@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { getCachedChapterContent, loadChapterContent } from "@/lib/chapterLoader";
 import { useHandbookStore } from "@/store/useHandbookStore";
 import { TopBar } from "@/components/layout/TopBar";
@@ -8,10 +8,13 @@ import { SearchModal } from "@/components/layout/SearchModal";
 import { MarkdownRenderer } from "@/components/reader/MarkdownRenderer";
 import { VisualizerStage } from "@/components/visualizer/VisualizerStage";
 
+const LiveBridgeModal = lazy(() => import("@/components/bridge/LiveBridgeModal"));
+
 export default function App() {
   const theme = useHandbookStore((s) => s.theme);
   const activeChapterId = useHandbookStore((s) => s.activeChapterId);
   const sidebarOpen = useHandbookStore((s) => s.sidebarOpen);
+  const bridgeOpen = useHandbookStore((s) => s.bridgeOpen);
   const setSidebarOpen = useHandbookStore((s) => s.setSidebarOpen);
   const selectChapter = useHandbookStore((s) => s.selectChapter);
   const setActiveSection = useHandbookStore((s) => s.setActiveSection);
@@ -130,6 +133,11 @@ export default function App() {
       </main>
 
       <SearchModal onSelectResult={handleSearchSelect} />
+      {bridgeOpen && (
+        <Suspense fallback={null}>
+          <LiveBridgeModal />
+        </Suspense>
+      )}
     </div>
   );
 }

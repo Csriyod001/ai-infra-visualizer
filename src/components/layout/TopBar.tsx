@@ -1,4 +1,4 @@
-import { BookOpen, Cpu, Moon, PanelLeft, PanelRight, Search, Sun } from "lucide-react";
+import { BookOpen, Cpu, Moon, PanelLeft, PanelRight, Plug, Search, Sun } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -15,6 +15,8 @@ export function TopBar() {
   const mobileView = useHandbookStore((s) => s.mobileView);
   const setMobileView = useHandbookStore((s) => s.setMobileView);
   const setSearchOpen = useHandbookStore((s) => s.setSearchOpen);
+  const setBridgeOpen = useHandbookStore((s) => s.setBridgeOpen);
+  const bridgeConnected = useHandbookStore((s) => s.bridgeConnected);
   const completedChapters = useHandbookStore((s) => s.completedChapters);
 
   const completedCount = CHAPTER_META.filter((c) => completedChapters[c.id]).length;
@@ -108,6 +110,23 @@ export function TopBar() {
         >
           <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Visualizer</span>
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-testid="bridge-trigger"
+          onClick={() => setBridgeOpen(true)}
+          aria-label="Open Local FastAPI Live Bridge"
+          className={`px-2 sm:px-2.5 text-xs ${
+            bridgeConnected
+              ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)]"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Plug className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden md:inline">{bridgeConnected ? "Bridge Live" : "Bridge"}</span>
         </Button>
 
         <Button

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
@@ -9,12 +9,25 @@ import {
   computeBurnRate,
   evaluatePrometheusAlerts,
 } from "@/engine/m5Observability";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M5ObservabilitySim() {
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const [dcgmMode, setDcgmMode] = useState<"decode" | "prefill">("decode");
   const [waitingQueue, setWaitingQueue] = useState(18);
   const [kvUsagePct, setKvUsagePct] = useState(94);
   const [frameIdx, setFrameIdx] = useState(2);
+
+  useEffect(() => {
+    if (!simPreset || simPreset.chapterId !== "m5") return;
+    if (simPreset.presetId === "dcgm-prefill") {
+      setDcgmMode("prefill");
+    } else if (simPreset.presetId === "keda-surge") {
+      setWaitingQueue(18);
+      setKvUsagePct(94);
+      setFrameIdx(2);
+    }
+  }, [simPreset]);
 
   const keda = calculateKedaDesiredReplicas({
     currentReplicas: 1,
