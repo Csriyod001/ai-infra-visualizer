@@ -99,7 +99,7 @@ export function MarkdownRenderer({
   );
 
   return (
-    <article ref={articleRef} className="handbook-prose mx-auto max-w-[74ch] pb-16">
+    <article ref={articleRef} className="handbook-prose mx-auto max-w-[72ch] pb-16">
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins as never}
@@ -116,21 +116,36 @@ export function MarkdownRenderer({
               }
               return <CodeBlock code={raw} language={lang} />;
             }
-            return <pre className="overflow-x-auto rounded-xl border border-[var(--border)] p-4">{children}</pre>;
+            return <pre className="overflow-x-auto rounded-xl border border-border p-4">{children}</pre>;
           },
           code({ className, children, ...props }) {
             return (
               <code
-                className={`rounded-md bg-[var(--elevated)] px-1.5 py-0.5 font-mono text-[0.86em] text-[var(--primary)] ${className ?? ""}`}
+                className={`rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary ${className ?? ""}`}
                 {...props}
               >
                 {children}
               </code>
             );
           },
+          input({ type, checked, ...props }) {
+            if (type === "checkbox") {
+              return (
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  readOnly
+                  aria-label={checked ? "Completed checklist item" : "Pending checklist item"}
+                  className="mr-1.5 accent-primary"
+                  {...props}
+                />
+              );
+            }
+            return <input type={type} {...props} />;
+          },
           table({ children }) {
             return (
-              <div className="my-5 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--card)]">
+              <div className="my-5 overflow-x-auto rounded-xl border border-border bg-card">
                 <table className="w-full border-collapse text-left text-sm">{children}</table>
               </div>
             );
@@ -142,7 +157,7 @@ export function MarkdownRenderer({
                   href={href}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[var(--primary)] underline decoration-[var(--primary)]/40 underline-offset-4 hover:decoration-[var(--primary)]"
+                  className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                 >
                   {children}
                 </a>
@@ -158,7 +173,7 @@ export function MarkdownRenderer({
                     const target = articleRef.current?.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
                     target?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
-                  className="text-[var(--primary)] underline decoration-[var(--primary)]/40 underline-offset-4 hover:decoration-[var(--primary)]"
+                  className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
                 >
                   {children}
                 </a>
@@ -167,7 +182,7 @@ export function MarkdownRenderer({
             return (
               <span
                 title={`Handbook repo path: ${href}`}
-                className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--fg)]"
+                className="inline-flex items-center rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground"
               >
                 {children}
               </span>

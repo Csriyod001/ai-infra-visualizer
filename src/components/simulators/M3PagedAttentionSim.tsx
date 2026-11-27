@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { computeKvPool, computeUnitEconomics, simulatePagedAttention } from "@/engine/m3Vllm";
 
 export function M3PagedAttentionSim() {
@@ -39,110 +44,158 @@ export function M3PagedAttentionSim() {
         ? "bg-sky-500"
         : s === "preempted"
           ? "bg-rose-500"
-          : "bg-[var(--elevated)] border border-[var(--border)]";
+          : "bg-secondary border border-border";
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="gap-3 py-4">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
               PagedAttention 16-Tok KV Blocks &amp; vLLM V1 RECOMPUTE
-            </h3>
-            <p className="text-[11px] text-[var(--muted)] tabular-nums">
+            </CardTitle>
+            <CardDescription className="text-[11px] tabular-nums">
               KV Pool: <b>{kvPool.kvPoolGb.toFixed(2)} GB</b> (~{Math.round(kvPool.kvTokens / 1000)}k tokens) · V1 ใช้ RECOMPUTE (ยกเลิก SWAP แล้ว)
-            </p>
+            </CardDescription>
           </div>
-          <span
+          <Badge
+            variant="outline"
             data-testid="m3-kv-badge"
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+            className={
               pa.preemptions > 0
-                ? "border-rose-500/40 bg-rose-500/15 text-rose-400"
-                : "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
-            }`}
+                ? "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-bold tabular-nums"
+                : "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold tabular-nums"
+            }
           >
             {pa.preemptions > 0 ? `RECOMPUTE Preemptions: ${pa.preemptions}` : `KV Usage: ${pa.kvUsagePct}%`}
-          </span>
-        </div>
+          </Badge>
+        </CardHeader>
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          <button
-            type="button"
-            data-testid="m3-config-a"
-            onClick={() => {
-              setConfig("A");
-              setEnableApc(false);
-            }}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-              config === "A" ? "border-rose-500/50 bg-rose-500/15 text-rose-400" : "border-[var(--border)] bg-[var(--elevated)] text-[var(--muted)]"
-            }`}
-          >
-            Config A: BF16 (--no-enable-prefix-caching)
-          </button>
-          <button
-            type="button"
-            data-testid="m3-config-c"
-            onClick={() => {
-              setConfig("C");
-              setEnableApc(true);
-            }}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-              config === "C" ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-400" : "border-[var(--border)] bg-[var(--elevated)] text-[var(--muted)]"
-            }`}
-          >
-            Config C: AWQ + util 0.92 + APC (4.76× Pool)
-          </button>
-        </div>
+        <CardContent className="space-y-3 px-4 py-0">
+          <div className="flex flex-wrap gap-2 text-xs">
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              data-testid="m3-config-a"
+              onClick={() => {
+                setConfig("A");
+                setEnableApc(false);
+              }}
+              className={
+                config === "A"
+                  ? "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-semibold"
+                  : "text-muted-foreground"
+              }
+            >
+              Config A: BF16 (--no-enable-prefix-caching)
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              data-testid="m3-config-c"
+              onClick={() => {
+                setConfig("C");
+                setEnableApc(true);
+              }}
+              className={
+                config === "C"
+                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
+                  : "text-muted-foreground"
+              }
+            >
+              Config C: AWQ + util 0.92 + APC (4.76× Pool)
+            </Button>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <label className="space-y-1">
-            <div className="flex justify-between">
-              <span className="text-[var(--muted)]">Active Sequences</span>
-              <span className="font-bold tabular-nums">{activeSeqs} reqs</span>
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Active Sequences</span>
+                <span className="font-bold tabular-nums">{activeSeqs} reqs</span>
+              </div>
+              <Slider
+                aria-label="Active sequences"
+                min={1}
+                max={32}
+                step={1}
+                value={[activeSeqs]}
+                onValueChange={([v]) => setActiveSeqs(v)}
+              />
             </div>
-            <input type="range" min={1} max={32} value={activeSeqs} onChange={(e) => setActiveSeqs(Number(e.target.value))} className="w-full accent-sky-400" />
-          </label>
-          <label className="flex items-center gap-2 pt-3 cursor-pointer">
-            <input data-testid="m3-apc-toggle" type="checkbox" checked={enableApc} onChange={(e) => setEnableApc(e.target.checked)} className="accent-emerald-400" />
-            <span>Enable Automatic Prefix Caching (V1 Default)</span>
-          </label>
-        </div>
 
-        {/* Physical KV Block Grid */}
-        <div className="grid grid-cols-16 gap-1 rounded-lg border border-[var(--border)] bg-[var(--code-bg)] p-2.5">
-          {pa.blocks.map((st, idx) => (
-            <div key={idx} className={`h-3.5 rounded-xs ${blockColor(st)}`} title={`Block #${idx}: ${st}`} />
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-3 text-[11px] text-[var(--muted)]">
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" /> Shared APC Prefix</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-sky-500" /> Unique Suffix/Decode</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-rose-500" /> Preempted (RECOMPUTE)</span>
-        </div>
-      </div>
+            <div className="flex items-center gap-2.5 pt-2">
+              <Switch
+                id="m3-apc-switch"
+                data-testid="m3-apc-toggle"
+                checked={enableApc}
+                onCheckedChange={setEnableApc}
+              />
+              <label htmlFor="m3-apc-switch" className="cursor-pointer font-medium">
+                Enable Automatic Prefix Caching (V1 Default)
+              </label>
+            </div>
+          </div>
+
+          {/* Physical KV Block Grid */}
+          <div
+            role="img"
+            aria-label={`Physical KV block grid: ${totalBlocks} blocks, ${pa.kvUsagePct}% used, ${pa.preemptions} preemptions`}
+            className="grid grid-cols-16 gap-1 rounded-lg border border-border bg-[var(--code-bg)] p-2.5"
+          >
+            {pa.blocks.map((st, idx) => (
+              <div key={idx} className={`h-3.5 rounded-xs ${blockColor(st)}`} title={`Block #${idx}: ${st}`} />
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" /> Shared APC Prefix
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-xs bg-sky-500" /> Unique Suffix/Decode
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-xs bg-rose-500" /> Preempted (RECOMPUTE)
+            </span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* FinOps Unit Economics */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5 text-xs">
-        <div className="flex items-center justify-between">
-          <span className="font-bold">Unit Economics (vs $0.60 / 1M Managed API)</span>
-          <span data-testid="m3-breakeven" className="font-bold text-emerald-400 tabular-nums">
+      <Card className="gap-2.5 py-4 text-xs">
+        <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
+          <CardTitle className="text-xs font-bold">Unit Economics (vs $0.60 / 1M Managed API)</CardTitle>
+          <span data-testid="m3-breakeven" className="font-bold text-[var(--tone-emerald)] tabular-nums">
             Break-even: {econ.breakEvenPct}%
           </span>
-        </div>
-        <label className="block space-y-1">
-          <div className="flex justify-between">
-            <span className="text-[var(--muted)]">24h Fleet Utilization</span>
-            <span className="font-bold tabular-nums">{utilPct}%</span>
+        </CardHeader>
+        <CardContent className="space-y-2.5 px-4 py-0">
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">24h Fleet Utilization</span>
+              <span className="font-bold tabular-nums">{utilPct}%</span>
+            </div>
+            <Slider
+              aria-label="24 hour fleet utilization percentage"
+              min={10}
+              max={100}
+              step={1}
+              value={[utilPct]}
+              onValueChange={([v]) => setUtilPct(v)}
+            />
           </div>
-          <input type="range" min={10} max={100} value={utilPct} onChange={(e) => setUtilPct(Number(e.target.value))} className="w-full accent-emerald-400" />
-        </label>
-        <div className="flex justify-between text-[11px] tabular-nums text-[var(--muted)]">
-          <span>Self-Hosted Cost: <b className="text-[var(--fg)]">${econ.costPer1M.toFixed(2)} / 1M tok</b></span>
-          <span className={econ.savingsPct >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
-            {econ.savingsPct >= 0 ? `ประหยัด ${econ.savingsPct}%` : `แพงกว่า API ${Math.abs(econ.savingsPct)}%`}
-          </span>
-        </div>
-      </div>
+          <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+            <span>
+              Self-Hosted Cost: <b className="text-foreground">${econ.costPer1M.toFixed(2)} / 1M tok</b>
+            </span>
+            <span className={econ.savingsPct >= 0 ? "font-bold text-[var(--tone-emerald)]" : "font-bold text-[var(--tone-rose)]"}>
+              {econ.savingsPct >= 0 ? `ประหยัด ${econ.savingsPct}%` : `แพงกว่า API ${Math.abs(econ.savingsPct)}%`}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

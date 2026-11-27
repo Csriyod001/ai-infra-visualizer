@@ -1,33 +1,124 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
-@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Noto Sans Thai Variable", "Noto Sans Thai", "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 :root {
-  --bg: #f8fafc;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --elevated: #f1f5f9;
-  --code-bg: #f8fafc;
-  --fg: #0f172a;
-  --muted: #475569;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #e2e8f0;
+  --accent-foreground: #0f172a;
+  --primary: #0369a1;
+  --primary-foreground: #ffffff;
+  --destructive: #be123c;
+  --destructive-foreground: #ffffff;
   --border: #cbd5e1;
-  --primary: #0284c7;
+  --input: #cbd5e1;
+  --ring: #0369a1;
+  --radius: 0.625rem;
+
+  /* Compatibility aliases */
+  --bg: var(--background);
+  --elevated: var(--secondary);
+  --code-bg: #f1f5f9;
+  --fg: var(--foreground);
+
+  /* WCAG AA Semantic Status Tokens (Light: >= 4.5:1) */
+  --tone-cyan: #0369a1;
+  --tone-cyan-bg: rgba(3, 105, 161, 0.1);
+  --tone-cyan-border: rgba(3, 105, 161, 0.35);
+  --tone-emerald: #047857;
+  --tone-emerald-bg: rgba(4, 120, 87, 0.1);
+  --tone-emerald-border: rgba(4, 120, 87, 0.35);
+  --tone-amber: #b45309;
+  --tone-amber-bg: rgba(180, 83, 9, 0.1);
+  --tone-amber-border: rgba(180, 83, 9, 0.35);
+  --tone-rose: #be123c;
+  --tone-rose-bg: rgba(190, 18, 60, 0.1);
+  --tone-rose-border: rgba(190, 18, 60, 0.35);
 }
 
 .dark {
-  --bg: #0b1120;
+  --background: #0b1120;
+  --foreground: #f1f5f9;
   --card: #111827;
-  --elevated: #1e293b;
-  --code-bg: #0f172a;
-  --fg: #f1f5f9;
-  --muted: #94a3b8;
-  --border: #334155;
+  --card-foreground: #f1f5f9;
+  --popover: #111827;
+  --popover-foreground: #f1f5f9;
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #f1f5f9;
   --primary: #38bdf8;
+  --primary-foreground: #020617;
+  --destructive: #fb7185;
+  --destructive-foreground: #020617;
+  --border: #334155;
+  --input: #334155;
+  --ring: #38bdf8;
+
+  /* Compatibility aliases */
+  --bg: var(--background);
+  --elevated: var(--secondary);
+  --code-bg: #0f172a;
+  --fg: var(--foreground);
+
+  /* WCAG AA Semantic Status Tokens (Dark: >= 4.5:1) */
+  --tone-cyan: #38bdf8;
+  --tone-cyan-bg: rgba(56, 189, 248, 0.14);
+  --tone-cyan-border: rgba(56, 189, 248, 0.36);
+  --tone-emerald: #34d399;
+  --tone-emerald-bg: rgba(52, 211, 153, 0.14);
+  --tone-emerald-border: rgba(52, 211, 153, 0.36);
+  --tone-amber: #fbbf24;
+  --tone-amber-bg: rgba(251, 191, 36, 0.14);
+  --tone-amber-border: rgba(251, 191, 36, 0.36);
+  --tone-rose: #fb7185;
+  --tone-rose-bg: rgba(251, 113, 133, 0.14);
+  --tone-rose-border: rgba(251, 113, 133, 0.36);
 }
 
 * {
   box-sizing: border-box;
+  border-color: var(--border);
 }
 
 html,
@@ -38,33 +129,41 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: "Noto Sans Thai", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 code,
+pre,
+kbd,
 .mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* Editorial Thai + Technical Handbook Typography */
 .handbook-prose {
   font-size: 0.96rem;
-  line-height: 1.8;
-  color: var(--fg);
+  line-height: 1.85;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
 }
 
 .handbook-prose h1 {
-  font-size: 1.65rem;
-  line-height: 1.3;
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  line-height: 1.35;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   margin: 0 0 1.25rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--border);
@@ -72,17 +171,17 @@ code,
 
 .handbook-prose h2 {
   font-size: 1.25rem;
-  line-height: 1.4;
+  line-height: 1.45;
   font-weight: 700;
   margin: 2rem 0 0.75rem;
   padding-top: 0.5rem;
-  color: var(--fg);
+  color: var(--foreground);
   scroll-margin-top: 1rem;
 }
 
 .handbook-prose h3 {
   font-size: 1.05rem;
-  line-height: 1.45;
+  line-height: 1.5;
   font-weight: 700;
   margin: 1.5rem 0 0.5rem;
   color: var(--primary);
@@ -96,7 +195,7 @@ code,
 }
 
 .handbook-prose p {
-  margin: 0.75rem 0;
+  margin: 0.8rem 0;
 }
 
 .handbook-prose ul,
@@ -119,11 +218,11 @@ code,
 
 .handbook-prose blockquote {
   margin: 1.1rem 0;
-  padding: 0.75rem 1rem;
+  padding: 0.8rem 1rem;
   border-left: 3px solid var(--primary);
-  background: var(--elevated);
+  background: var(--secondary);
   border-radius: 0 0.75rem 0.75rem 0;
-  color: var(--fg);
+  color: var(--foreground);
 }
 
 .handbook-prose hr {
@@ -133,8 +232,8 @@ code,
 }
 
 .handbook-prose th {
-  background: var(--elevated);
-  color: var(--muted);
+  background: var(--secondary);
+  color: var(--muted-foreground);
   font-weight: 600;
   padding: 0.65rem 0.85rem;
   border-bottom: 1px solid var(--border);

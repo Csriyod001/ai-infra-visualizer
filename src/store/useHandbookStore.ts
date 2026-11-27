@@ -35,6 +35,11 @@ function initialChapterFromHash(): string {
   return VALID_IDS.has(h) ? h : "m0";
 }
 
+function initialSidebarOpen(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.innerWidth >= 1024;
+}
+
 export const useHandbookStore = create<HandbookState>()(
   persist(
     (set) => ({
@@ -43,7 +48,7 @@ export const useHandbookStore = create<HandbookState>()(
       activeSectionId: null,
       completedChapters: {},
       splitRatio: 56,
-      sidebarOpen: true,
+      sidebarOpen: initialSidebarOpen(),
       rightPaneOpen: true,
       mobileView: "reader",
       searchOpen: false,

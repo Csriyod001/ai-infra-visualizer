@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { loadAllChaptersForSearch } from "@/lib/chapterLoader";
 import { searchChapters } from "@/lib/markdown";
-import { CHAPTER_REGISTRY } from "@/lib/ssot";
+import type { ChapterEntry } from "@/lib/ssot";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 interface SearchModalProps {
@@ -12,6 +21,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
   const searchOpen = useHandbookStore((s) => s.searchOpen);
   const setSearchOpen = useHandbookStore((s) => s.setSearchOpen);
   const [query, setQuery] = useState("");
+  const [chapters, setChapters] = useState<ChapterEntry[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -19,65 +29,64 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen(true);
-      } else if (e.key === "Escape" && searchOpen) {
-        setSearchOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen, setSearchOpen]);
+  }, [setSearchOpen]);
 
   useEffect(() => {
-    if (searchOpen) {
-      setQuery("");
-      window.setTimeout(() => inputRef.current?.focus(), 20);
+    if (!searchOpen) return;
+    setQuery("");
+    window.setTimeout(() => inputRef.current?.focus(), 20);
+    if (!chapters) {
+      loadAllChaptersForSearch().then(setChapters);
     }
-  }, [searchOpen]);
+  }, [searchOpen, chapters]);
 
-  const results = useMemo(() => searchChapters(CHAPTER_REGISTRY, query, 24), [query]);
-
-  if (!searchOpen) return null;
+  const results = useMemo(
+    () => (chapters ? searchChapters(chapters, query, 24) : []),
+    [chapters, query],
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-16 backdrop-blur-xs"
-      onClick={() => setSearchOpen(false)}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search handbook"
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-3">
-          <Search className="h-4 w-4 text-[var(--primary)]" />
+    <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+      <DialogContent className="top-16 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="sr-only">
+          <DialogTitle>ค้นหาเนื้อหาในคู่มือ (M0–M6)</DialogTitle>
+          <DialogDescription>
+            ค้นหาคำสำคัญ สูตรคณิตศาสตร์ หรือหัวข้อข้ามทุกบทเรียน
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-2.5 border-b border-border px-4 py-3 pr-11">
+          <Search className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <label htmlFor="handbook-search-input" className="sr-only">
+            ค้นหาเนื้อหาในหนังสือ
+          </label>
           <input
+            id="handbook-search-input"
             ref={inputRef}
             data-testid="search-input"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ค้นหาเนื้อหาในบทที่ 0–6 เช่น PagedAttention, PDPA, KEDA, SiamShield..."
-            className="w-full bg-transparent text-sm text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
+            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={() => setSearchOpen(false)}
-            className="rounded-lg p-1 text-[var(--muted)] hover:bg-[var(--elevated)] hover:text-[var(--fg)]"
-            aria-label="Close search"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
         <div className="max-h-96 overflow-y-auto p-2">
-          {!query.trim() ? (
-            <div className="p-6 text-center text-xs text-[var(--muted)]">
+          {!chapters ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              กำลังโหลดดัชนีค้นหาครบทั้ง 7 บท...
+            </div>
+          ) : !query.trim() ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">
               พิมพ์คำค้นเพื่อค้นหาข้ามทุกบท (M0–M6) — กด <kbd className="font-mono">Esc</kbd> เพื่อปิด
             </div>
           ) : results.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[var(--muted)]">
+            <div className="p-6 text-center text-xs text-muted-foreground">
               ไม่พบเนื้อหาที่ตรงกับ &ldquo;{query}&rdquo;
             </div>
           ) : (
@@ -91,22 +100,25 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
                       onSelectResult(r.chapterId, r.headingId);
                       setSearchOpen(false);
                     }}
-                    className="w-full rounded-xl border border-transparent p-3 text-left transition-colors hover:border-[var(--border)] hover:bg-[var(--elevated)]"
+                    className="w-full rounded-xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-secondary"
                   >
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="rounded bg-[var(--primary)]/15 px-1.5 py-0.5 font-bold text-[var(--primary)]">
+                      <Badge
+                        variant="outline"
+                        className="border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)] font-bold"
+                      >
                         {r.chapterCode}
-                      </span>
-                      <span className="font-semibold text-[var(--fg)]">{r.headingText}</span>
+                      </Badge>
+                      <span className="font-semibold text-foreground">{r.headingText}</span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">{r.snippet}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{r.snippet}</p>
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

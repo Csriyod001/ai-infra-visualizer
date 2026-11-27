@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { MACHINE_PROFILES, calculateRamBudget, type MachineProfileId } from "@/engine/m0RamBudget";
 
 export function M0RamBudgetSim() {
@@ -18,109 +22,165 @@ export function M0RamBudgetSim() {
 
   const pct = (gb: number) => Math.min(100, (gb / res.limitRamGb) * 100);
 
+  const statusTone =
+    res.status === "oom"
+      ? "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)]"
+      : res.status === "tight"
+        ? "border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] text-[var(--tone-amber)]"
+        : "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)]";
+
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="gap-3 py-4">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
               Hybrid 85/15 &amp; 16GB RAM Budget Planner
-            </h3>
-            <p className="text-[11px] text-[var(--muted)]">
+            </CardTitle>
+            <CardDescription className="text-[11px]">
               ทดสอบความแตกต่างระหว่างการรัน vllm-cpu หลาย Pod กับ Mock vLLM (&lt;80MB/Pod)
-            </p>
+            </CardDescription>
           </div>
-          <span
-            data-testid="m0-ram-status"
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-              res.status === "oom"
-                ? "border-rose-500/40 bg-rose-500/15 text-rose-400"
-                : res.status === "tight"
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-400"
-                  : "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
-            }`}
-          >
-            {res.status === "oom" ? `OOM FREEZE (${res.totalRamGb} GB)` : `SAFE (${res.totalRamGb} / ${res.limitRamGb} GB)`}
-          </span>
-        </div>
+          <Badge variant="outline" data-testid="m0-ram-status" className={`font-bold tabular-nums ${statusTone}`}>
+            {res.status === "oom"
+              ? `OOM FREEZE (${res.totalRamGb} GB)`
+              : `SAFE (${res.totalRamGb} / ${res.limitRamGb} GB)`}
+          </Badge>
+        </CardHeader>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(MACHINE_PROFILES) as MachineProfileId[]).map((id) => (
-            <button
-              key={id}
+        <CardContent className="space-y-3 px-4 py-0">
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(MACHINE_PROFILES) as MachineProfileId[]).map((id) => (
+              <Button
+                key={id}
+                type="button"
+                size="xs"
+                variant={profile === id ? "default" : "outline"}
+                onClick={() => setProfile(id)}
+                className="text-[11px]"
+              >
+                {MACHINE_PROFILES[id].label}
+              </Button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
               type="button"
-              onClick={() => setProfile(id)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-                profile === id
-                  ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
-                  : "border-[var(--border)] bg-[var(--elevated)] text-[var(--muted)]"
-              }`}
+              size="xs"
+              variant="outline"
+              data-testid="m0-preset-oom"
+              onClick={() => {
+                setProfile("16gb");
+                setIncludeStack(true);
+                setVllm05b(0);
+                setVllm15b(2);
+                setMockPods(0);
+              }}
+              className="border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-semibold hover:opacity-90"
             >
-              {MACHINE_PROFILES[id].label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            data-testid="m0-preset-oom"
-            onClick={() => {
-              setProfile("16gb");
-              setIncludeStack(true);
-              setVllm05b(0);
-              setVllm15b(2);
-              setMockPods(0);
-            }}
-            className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-400"
-          >
-            Preset: 16GB OOM Trap (2× 1.5B)
-          </button>
-          <button
-            type="button"
-            data-testid="m0-preset-safe"
-            onClick={() => {
-              setProfile("16gb");
-              setIncludeStack(true);
-              setVllm05b(0);
-              setVllm15b(0);
-              setMockPods(2);
-            }}
-            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400"
-          >
-            Preset: 16GB Mock Safe (6.36 GB)
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <label className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2">
-            <input type="checkbox" checked={includeStack} onChange={(e) => setIncludeStack(e.target.checked)} className="accent-sky-400" />
-            <span>Prom + Redis + GW</span>
-          </label>
-          <label className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2 space-y-1">
-            <span className="text-[11px] text-[var(--muted)] block">vllm-cpu 0.5B</span>
-            <input type="number" min={0} max={4} value={vllm05b} onChange={(e) => setVllm05b(Math.max(0, Number(e.target.value)))} className="w-full rounded bg-[var(--card)] px-2 py-0.5 tabular-nums" />
-          </label>
-          <label className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2 space-y-1">
-            <span className="text-[11px] text-[var(--muted)] block">vllm-cpu 1.5B</span>
-            <input type="number" min={0} max={4} value={vllm15b} onChange={(e) => setVllm15b(Math.max(0, Number(e.target.value)))} className="w-full rounded bg-[var(--card)] px-2 py-0.5 tabular-nums" />
-          </label>
-          <label className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2 space-y-1">
-            <span className="text-[11px] text-[var(--muted)] block">Mock vLLM Pods</span>
-            <input type="number" min={0} max={8} value={mockPods} onChange={(e) => setMockPods(Math.max(0, Number(e.target.value)))} className="w-full rounded bg-[var(--card)] px-2 py-0.5 tabular-nums" />
-          </label>
-        </div>
-
-        {/* Stacked RAM Bar */}
-        <div className="space-y-1.5">
-          <div className="flex h-4 w-full overflow-hidden rounded-full border border-[var(--border)] bg-[var(--elevated)]">
-            <div style={{ width: `${pct(res.osKindGb + res.stackGb)}%` }} className="bg-sky-500" title="OS/Kind + Stack" />
-            <div style={{ width: `${pct(res.vllm05bGb + res.vllm15bGb)}%` }} className="bg-rose-500" title="vllm-cpu Pods" />
-            <div style={{ width: `${pct(res.mockGb)}%` }} className="bg-emerald-500" title="Mock vLLM Pods" />
+              Preset: 16GB OOM Trap (2× 1.5B)
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              data-testid="m0-preset-safe"
+              onClick={() => {
+                setProfile("16gb");
+                setIncludeStack(true);
+                setVllm05b(0);
+                setVllm15b(0);
+                setMockPods(2);
+              }}
+              className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold hover:opacity-90"
+            >
+              Preset: 16GB Mock Safe (6.36 GB)
+            </Button>
           </div>
-          <p className="text-[11px] text-[var(--muted)]">{res.warning}</p>
-        </div>
-      </div>
+
+          <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/60 p-2.5">
+              <label htmlFor="m0-stack-switch" className="cursor-pointer font-medium text-foreground">
+                Prom + Redis + GW
+              </label>
+              <Switch id="m0-stack-switch" checked={includeStack} onCheckedChange={setIncludeStack} />
+            </div>
+
+            <div className="space-y-1 rounded-lg border border-border bg-secondary/60 p-2">
+              <label htmlFor="m0-vllm-05b" className="block text-[11px] text-muted-foreground">
+                vllm-cpu 0.5B
+              </label>
+              <input
+                id="m0-vllm-05b"
+                type="number"
+                min={0}
+                max={4}
+                value={vllm05b}
+                onChange={(e) => setVllm05b(Math.max(0, Number(e.target.value)))}
+                className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
+              />
+            </div>
+
+            <div className="space-y-1 rounded-lg border border-border bg-secondary/60 p-2">
+              <label htmlFor="m0-vllm-15b" className="block text-[11px] text-muted-foreground">
+                vllm-cpu 1.5B
+              </label>
+              <input
+                id="m0-vllm-15b"
+                type="number"
+                min={0}
+                max={4}
+                value={vllm15b}
+                onChange={(e) => setVllm15b(Math.max(0, Number(e.target.value)))}
+                className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
+              />
+            </div>
+
+            <div className="space-y-1 rounded-lg border border-border bg-secondary/60 p-2">
+              <label htmlFor="m0-mock-pods" className="block text-[11px] text-muted-foreground">
+                Mock vLLM Pods
+              </label>
+              <input
+                id="m0-mock-pods"
+                type="number"
+                min={0}
+                max={8}
+                value={mockPods}
+                onChange={(e) => setMockPods(Math.max(0, Number(e.target.value)))}
+                className="w-full rounded border border-border bg-card px-2 py-0.5 tabular-nums text-foreground"
+              />
+            </div>
+          </div>
+
+          {/* Stacked RAM Bar */}
+          <div className="space-y-1.5">
+            <div
+              role="img"
+              aria-label={`RAM usage ${res.totalRamGb} GB out of ${res.limitRamGb} GB`}
+              className="flex h-4 w-full overflow-hidden rounded-full border border-border bg-secondary"
+            >
+              <div style={{ width: `${pct(res.osKindGb + res.stackGb)}%` }} className="bg-sky-500" title="OS/Kind + Stack" />
+              <div style={{ width: `${pct(res.vllm05bGb + res.vllm15bGb)}%` }} className="bg-rose-500" title="vllm-cpu Pods" />
+              <div style={{ width: `${pct(res.mockGb)}%` }} className="bg-emerald-500" title="Mock vLLM Pods" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
+              <div className="flex flex-wrap gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-sky-500" /> OS+Stack: {(res.osKindGb + res.stackGb).toFixed(2)} GB
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" /> vllm-cpu: {(res.vllm05bGb + res.vllm15bGb).toFixed(2)} GB
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" /> Mock: {res.mockGb.toFixed(2)} GB
+                </span>
+              </div>
+              <span>{res.warning}</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

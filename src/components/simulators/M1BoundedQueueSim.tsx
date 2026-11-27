@@ -1,5 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import { COLD_START_COMPARISON, computeProbes, computeQueueMetrics } from "@/engine/m1Queue";
 
 interface Particle {
@@ -16,31 +20,33 @@ export function M1BoundedQueueSim() {
   const [bounded, setBounded] = useState(true);
   const [hfWritable, setHfWritable] = useState(true);
   const [running, setRunning] = useState(true);
+  const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
 
   const metrics = computeQueueMetrics({ arrivalRate, maxConcurrent, serviceSec: 0.5, bounded });
   const probes = computeProbes({
     hfHomeWritable: hfWritable,
-    inFlight: arrivalRate > metrics.capacityRps ? maxConcurrent : Math.min(maxConcurrent, Math.round(arrivalRate * 0.4)),
+    inFlight:
+      arrivalRate > metrics.capacityRps
+        ? maxConcurrent
+        : Math.min(maxConcurrent, Math.round(arrivalRate * 0.4)),
     maxConcurrent,
     eventLoopAlive: true,
   });
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const particlesRef = useRef<Particle[]>([]);
+  const tickRef = useRef(0);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+  const stepAndRender = useCallback(
+    (advance: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    const particles: Particle[] = [];
-    let raf = 0;
-    let tick = 0;
-
-    const draw = () => {
       const w = canvas.width;
       const h = canvas.height;
+      const particles = particlesRef.current;
       ctx.clearRect(0, 0, w, h);
 
       // Gate barrier
@@ -51,15 +57,15 @@ export function M1BoundedQueueSim() {
       ctx.lineTo(w * 0.48, h - 12);
       ctx.stroke();
 
-      if (running && !reduced) {
-        tick++;
+      if (advance) {
+        tickRef.current += 1;
         const spawnEvery = Math.max(2, Math.round(24 - arrivalRate / 3));
-        if (tick % spawnEvery === 0 && particles.length < 70) {
+        if (tickRef.current % spawnEvery === 0 && particles.length < 70) {
           const isOverflow = Math.random() * arrivalRate > metrics.capacityRps;
           particles.push({
             x: 10,
             y: 20 + Math.random() * (h - 40),
-            vx: 2.2,
+            vx: 2.2 * speed,
             vy: 0,
             state: isOverflow && bounded ? "shed" : "in",
           });
@@ -69,8 +75,8 @@ export function M1BoundedQueueSim() {
           p.x += p.vx;
           p.y += p.vy;
           if (p.state === "shed" && p.x >= w * 0.46) {
-            p.vx = -2.0;
-            p.vy = 1.6;
+            p.vx = -2.0 * speed;
+            p.vy = 1.6 * speed;
           } else if (p.state === "in" && p.x >= w * 0.5) {
             p.state = "ok";
           }
@@ -84,142 +90,219 @@ export function M1BoundedQueueSim() {
         ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
         ctx.fill();
       }
+    },
+    [arrivalRate, bounded, metrics.capacityRps, speed],
+  );
 
-      if (running && !reduced) raf = requestAnimationFrame(draw);
+  useEffect(() => {
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    let raf = 0;
+
+    const loop = () => {
+      stepAndRender(running && !reduced);
+      if (running && !reduced) {
+        raf = requestAnimationFrame(loop);
+      }
     };
 
-    draw();
+    loop();
     return () => cancelAnimationFrame(raf);
-  }, [arrivalRate, bounded, metrics.capacityRps, running]);
+  }, [running, stepAndRender]);
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <Card className="gap-3 py-4">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
               Bounded Semaphore Queue (HTTP 429) &amp; Little&apos;s Law
-            </h3>
-            <p className="text-[11px] text-[var(--muted)]">
+            </CardTitle>
+            <CardDescription className="text-[11px] tabular-nums">
               Capacity μ = C_max / 0.5s = {metrics.capacityRps} req/s · Shed 429: {metrics.shedRps} req/s
-            </p>
+            </CardDescription>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
               type="button"
+              size="xs"
+              variant="outline"
               data-testid="m1-bounded-toggle"
               onClick={() => setBounded((b) => !b)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+              className={
                 bounded
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
-                  : "border-rose-500/40 bg-rose-500/15 text-rose-400"
-              }`}
+                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
+                  : "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-semibold"
+              }
             >
               {bounded ? "Bounded (HTTP 429)" : "Unbounded (Zombie OOM)"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="icon-xs"
+              variant="outline"
               onClick={() => setRunning((r) => !r)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-1.5 text-[var(--fg)]"
               aria-label={running ? "Pause simulation" : "Play simulation"}
             >
-              {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
-            <button
+              {running ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            </Button>
+            <Button
               type="button"
+              size="icon-xs"
+              variant="outline"
+              onClick={() => {
+                setRunning(false);
+                stepAndRender(true);
+              }}
+              aria-label="Step simulation"
+            >
+              <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1))}
+              aria-label="Cycle simulation speed"
+              className="font-mono text-[10px] tabular-nums"
+            >
+              {speed}×
+            </Button>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="outline"
               onClick={() => {
                 setArrivalRate(50);
                 setMaxConcurrent(8);
                 setBounded(true);
                 setHfWritable(true);
+                setSpeed(1);
+                particlesRef.current = [];
               }}
-              className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-1.5 text-[var(--fg)]"
               aria-label="Reset simulation"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
-        </div>
+        </CardHeader>
 
-        <canvas
-          ref={canvasRef}
-          width={520}
-          height={110}
-          className="w-full rounded-lg border border-[var(--border)] bg-[var(--code-bg)]"
-        />
+        <CardContent className="space-y-3 px-4 py-0">
+          <canvas
+            ref={canvasRef}
+            width={520}
+            height={110}
+            role="img"
+            aria-label={`Queue simulation canvas: arrival ${arrivalRate} req/s, capacity ${metrics.capacityRps} req/s, ${bounded ? "bounded HTTP 429 shedding" : "unbounded backlog"}`}
+            className="w-full rounded-lg border border-border bg-[var(--code-bg)]"
+          />
 
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <label className="space-y-1">
-            <div className="flex justify-between">
-              <span className="text-[var(--muted)]">Arrival Rate (λ)</span>
-              <span className="font-bold tabular-nums">{arrivalRate} req/s</span>
+          <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Arrival Rate (λ)</span>
+                <span className="font-bold tabular-nums">{arrivalRate} req/s</span>
+              </div>
+              <Slider
+                aria-label="Arrival Rate lambda"
+                min={4}
+                max={60}
+                step={1}
+                value={[arrivalRate]}
+                onValueChange={([v]) => setArrivalRate(v)}
+              />
             </div>
-            <input type="range" min={4} max={60} value={arrivalRate} onChange={(e) => setArrivalRate(Number(e.target.value))} className="w-full accent-sky-400" />
-          </label>
-          <label className="space-y-1">
-            <div className="flex justify-between">
-              <span className="text-[var(--muted)]">Semaphore (C_max)</span>
-              <span className="font-bold tabular-nums">{maxConcurrent} slots</span>
-            </div>
-            <input type="range" min={2} max={24} value={maxConcurrent} onChange={(e) => setMaxConcurrent(Number(e.target.value))} className="w-full accent-emerald-400" />
-          </label>
-        </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2">
-            <div className="text-[10px] text-[var(--muted)]">Accepted</div>
-            <div className="font-bold text-emerald-400">{metrics.acceptedRps} req/s</div>
-          </div>
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2">
-            <div className="text-[10px] text-[var(--muted)]">{bounded ? "HTTP 429 Shed" : "Zombie Backlog"}</div>
-            <div className={`font-bold ${bounded ? "text-amber-400" : "text-rose-400"}`}>
-              {bounded ? `${metrics.shedRps} req/s` : `+${metrics.backlogPerSec}/s`}
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Semaphore (C_max)</span>
+                <span className="font-bold tabular-nums">{maxConcurrent} slots</span>
+              </div>
+              <Slider
+                aria-label="Semaphore max concurrency"
+                min={2}
+                max={24}
+                step={1}
+                value={[maxConcurrent]}
+                onValueChange={([v]) => setMaxConcurrent(v)}
+              />
             </div>
           </div>
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2">
-            <div className="text-[10px] text-[var(--muted)]">Est. Latency</div>
-            <div className="font-bold text-[var(--fg)]">{metrics.expectedLatencyMs} ms</div>
+
+          <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
+            <div className="rounded-lg border border-border bg-secondary/60 p-2">
+              <div className="text-[10px] text-muted-foreground">Accepted</div>
+              <div className="font-bold text-[var(--tone-emerald)]">{metrics.acceptedRps} req/s</div>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary/60 p-2">
+              <div className="text-[10px] text-muted-foreground">{bounded ? "HTTP 429 Shed" : "Zombie Backlog"}</div>
+              <div className={`font-bold ${bounded ? "text-[var(--tone-amber)]" : "text-[var(--tone-rose)]"}`}>
+                {bounded ? `${metrics.shedRps} req/s` : `+${metrics.backlogPerSec}/s`}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary/60 p-2">
+              <div className="text-[10px] text-muted-foreground">Est. Latency</div>
+              <div className="font-bold text-foreground">{metrics.expectedLatencyMs} ms</div>
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Probes + Cold-Start */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-bold">/healthz vs /readyz Probes</span>
-            <button
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Card className="gap-2 py-3.5 text-xs">
+          <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
+            <CardTitle className="text-xs font-bold">/healthz vs /readyz Probes</CardTitle>
+            <Button
               type="button"
+              size="xs"
+              variant="outline"
               data-testid="m1-hf-toggle"
               onClick={() => setHfWritable((v) => !v)}
-              className="rounded-md border border-[var(--border)] bg-[var(--elevated)] px-2 py-0.5 text-[11px]"
             >
               {hfWritable ? "Unmount HF_HOME" : "Mount HF_HOME"}
-            </button>
-          </div>
-          <div className="flex gap-2 tabular-nums">
-            <span className="rounded-md bg-emerald-500/15 px-2 py-1 font-bold text-emerald-400">/healthz: {probes.healthz}</span>
-            <span
-              data-testid="m1-readyz-badge"
-              className={`rounded-md px-2 py-1 font-bold ${
-                probes.readyz === 200 ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"
-              }`}
-            >
-              /readyz: {probes.readyz}
-            </span>
-          </div>
-          <p className="text-[11px] text-[var(--muted)]">{probes.reason}</p>
-        </div>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2 px-4 py-0">
+            <div className="flex flex-wrap gap-2 tabular-nums">
+              <Badge
+                variant="outline"
+                className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold"
+              >
+                /healthz: {probes.healthz}
+              </Badge>
+              <Badge
+                variant="outline"
+                data-testid="m1-readyz-badge"
+                className={
+                  probes.readyz === 200
+                    ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold"
+                    : "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-bold"
+                }
+              >
+                /readyz: {probes.readyz}
+              </Badge>
+            </div>
+            <p className="text-[11px] text-muted-foreground">{probes.reason}</p>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2 text-xs tabular-nums">
-          <div className="font-bold">Cold-Start: Baked vs Shared PVC ({COLD_START_COMPARISON.speedup}×)</div>
-          <div className="space-y-1.5 text-[11px]">
-            <div>Baked 14GB Image: <b className="text-rose-400">{COLD_START_COMPARISON.bakedSec}s</b></div>
-            <div className="h-2 w-full rounded bg-rose-500/70" />
-            <div>Shared HF_HOME PVC: <b className="text-emerald-400">{COLD_START_COMPARISON.sharedPvcSec}s</b></div>
-            <div className="h-2 w-[6%] rounded bg-emerald-400" />
-          </div>
-        </div>
+        <Card className="gap-2 py-3.5 text-xs tabular-nums">
+          <CardHeader className="px-4 py-0">
+            <CardTitle className="text-xs font-bold">
+              Cold-Start: Baked vs Shared PVC ({COLD_START_COMPARISON.speedup}×)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 px-4 py-0 text-[11px]">
+            <div>
+              Baked 14GB Image: <b className="text-[var(--tone-rose)]">{COLD_START_COMPARISON.bakedSec}s</b>
+            </div>
+            <div className="h-2 w-full rounded bg-rose-500/80" />
+            <div>
+              Shared HF_HOME PVC: <b className="text-[var(--tone-emerald)]">{COLD_START_COMPARISON.sharedPvcSec}s</b>
+            </div>
+            <div className="h-2 w-[6%] rounded bg-emerald-500" />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

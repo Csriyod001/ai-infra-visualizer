@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { maskThaiPii, pickEppEndpoint, simulateFailover, validateThaiIdChecksum } from "@/engine/m4Gateway";
 
 export function M4GatewaySim() {
@@ -30,100 +34,200 @@ export function M4GatewaySim() {
   return (
     <div className="space-y-4">
       {/* 1. Pre-call PDPA Guardrail */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold text-[var(--primary)]">1. Pre-Call PDPA Guardrail (Modulo-11: {String(sampleChecksumOk)})</span>
-          <label className="flex items-center gap-1.5 text-[11px]">
-            <input type="checkbox" checked={strictChecksum} onChange={(e) => setStrictChecksum(e.target.checked)} className="accent-sky-400" />
-            Strict Modulo-11
-          </label>
-        </div>
-        <input
-          data-testid="m4-pdpa-input"
-          type="text"
-          value={rawPrompt}
-          onChange={(e) => setRawPrompt(e.target.value)}
-          className="w-full rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-3 py-1.5 font-mono text-xs text-[var(--fg)]"
-        />
-        <div
-          data-testid="m4-pdpa-output"
-          className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 font-mono text-[11px] text-emerald-300"
-        >
-          Sanitized (ก่อนเข้า Redis &amp; LLM): {pdpa.masked} <span className="text-[var(--muted)]">({pdpa.redactions} redactions)</span>
-        </div>
-      </div>
+      <Card className="gap-2.5 py-4 text-xs">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
+          <CardTitle className="text-xs font-bold text-[var(--tone-cyan)]">
+            1. Pre-Call PDPA Guardrail (Modulo-11: {String(sampleChecksumOk)})
+          </CardTitle>
+          <div className="flex items-center gap-2 text-[11px]">
+            <Switch
+              id="m4-strict-checksum"
+              size="sm"
+              checked={strictChecksum}
+              onCheckedChange={setStrictChecksum}
+            />
+            <label htmlFor="m4-strict-checksum" className="cursor-pointer">
+              Strict Modulo-11
+            </label>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2.5 px-4 py-0">
+          <div>
+            <label htmlFor="m4-pdpa-input" className="sr-only">
+              ข้อความทดสอบ PDPA Guardrail
+            </label>
+            <input
+              id="m4-pdpa-input"
+              data-testid="m4-pdpa-input"
+              type="text"
+              value={rawPrompt}
+              onChange={(e) => setRawPrompt(e.target.value)}
+              className="w-full rounded-lg border border-border bg-secondary px-3 py-1.5 font-mono text-xs text-foreground"
+            />
+          </div>
+          <div
+            data-testid="m4-pdpa-output"
+            className="rounded-lg border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] p-2.5 font-mono text-[11px] font-medium text-[var(--tone-emerald)]"
+          >
+            Sanitized (ก่อนเข้า Redis &amp; LLM): {pdpa.masked}{" "}
+            <span className="text-muted-foreground">({pdpa.redactions} redactions)</span>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 2. EPP Endpoint Picker */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold">2. K8s GAIE v1 Endpoint Picker (EPP)</span>
+      <Card className="gap-2.5 py-4 text-xs">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
+          <CardTitle className="text-xs font-bold">2. K8s GAIE v1 Endpoint Picker (EPP)</CardTitle>
           <div className="flex gap-1">
             {(["Critical", "Sheddable"] as const).map((c) => (
-              <button
+              <Button
                 key={c}
                 type="button"
+                size="xs"
+                variant={criticality === c ? "default" : "outline"}
                 data-testid={`m4-crit-${c.toLowerCase()}`}
                 onClick={() => setCriticality(c)}
-                className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                  criticality === c ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]" : "border-[var(--border)] bg-[var(--elevated)] text-[var(--muted)]"
-                }`}
+                className="text-[11px]"
               >
                 {c}
-              </button>
+              </Button>
             ))}
           </div>
-        </div>
+        </CardHeader>
 
-        <div className="grid grid-cols-2 gap-3 text-[11px]">
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2.5 space-y-1.5">
-            <div className="font-bold flex justify-between">
-              <span>Primary Pod</span>
-              <span className="tabular-nums">S={epp.scores["vllm-primary-svc"]}</span>
+        <CardContent className="space-y-2.5 px-4 py-0">
+          <div className="grid grid-cols-1 gap-3 text-[11px] sm:grid-cols-2">
+            <div className="space-y-2.5 rounded-lg border border-border bg-secondary/60 p-3">
+              <div className="flex justify-between font-bold">
+                <span>Primary Pod</span>
+                <span className="tabular-nums">S={epp.scores["vllm-primary-svc"]}</span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>KV</span>
+                  <span className="font-semibold text-foreground tabular-nums">{pod1Kv}%</span>
+                </div>
+                <Slider
+                  aria-label="Primary Pod KV cache percentage"
+                  min={10}
+                  max={98}
+                  step={1}
+                  value={[pod1Kv]}
+                  onValueChange={([v]) => setPod1Kv(v)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Queue</span>
+                  <span className="font-semibold text-foreground tabular-nums">{pod1Queue}</span>
+                </div>
+                <Slider
+                  aria-label="Primary Pod queue depth"
+                  min={0}
+                  max={32}
+                  step={1}
+                  value={[pod1Queue]}
+                  onValueChange={([v]) => setPod1Queue(v)}
+                />
+              </div>
             </div>
-            <label className="block">KV: {pod1Kv}% <input type="range" min={10} max={98} value={pod1Kv} onChange={(e) => setPod1Kv(Number(e.target.value))} className="w-full accent-sky-400" /></label>
-            <label className="block">Queue: {pod1Queue} <input type="range" min={0} max={32} value={pod1Queue} onChange={(e) => setPod1Queue(Number(e.target.value))} className="w-full accent-sky-400" /></label>
-          </div>
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-2.5 space-y-1.5">
-            <div className="font-bold flex justify-between">
-              <span>Secondary Pod</span>
-              <span className="tabular-nums">S={epp.scores["vllm-secondary-svc"]}</span>
-            </div>
-            <label className="block">KV: {pod2Kv}% <input type="range" min={10} max={98} value={pod2Kv} onChange={(e) => setPod2Kv(Number(e.target.value))} className="w-full accent-emerald-400" /></label>
-            <label className="block">Queue: {pod2Queue} <input type="range" min={0} max={32} value={pod2Queue} onChange={(e) => setPod2Queue(Number(e.target.value))} className="w-full accent-emerald-400" /></label>
-          </div>
-        </div>
 
-        <div
-          data-testid="m4-epp-winner"
-          className={`rounded-lg border px-3 py-1.5 font-semibold tabular-nums ${
-            epp.shed429 ? "border-amber-500/40 bg-amber-500/15 text-amber-400" : "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
-          }`}
-        >
-          {epp.shed429 ? "HTTP 429 Load Shedding (Sheddable blocked @ KV ≥ 85%)" : `EPP Winner → ${epp.winnerId}`}
-        </div>
-      </div>
+            <div className="space-y-2.5 rounded-lg border border-border bg-secondary/60 p-3">
+              <div className="flex justify-between font-bold">
+                <span>Secondary Pod</span>
+                <span className="tabular-nums">S={epp.scores["vllm-secondary-svc"]}</span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>KV</span>
+                  <span className="font-semibold text-foreground tabular-nums">{pod2Kv}%</span>
+                </div>
+                <Slider
+                  aria-label="Secondary Pod KV cache percentage"
+                  min={10}
+                  max={98}
+                  step={1}
+                  value={[pod2Kv]}
+                  onValueChange={([v]) => setPod2Kv(v)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Queue</span>
+                  <span className="font-semibold text-foreground tabular-nums">{pod2Queue}</span>
+                </div>
+                <Slider
+                  aria-label="Secondary Pod queue depth"
+                  min={0}
+                  max={32}
+                  step={1}
+                  value={[pod2Queue]}
+                  onValueChange={([v]) => setPod2Queue(v)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            data-testid="m4-epp-winner"
+            className={`rounded-lg border px-3 py-1.5 font-semibold tabular-nums ${
+              epp.shed429
+                ? "border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] text-[var(--tone-amber)]"
+                : "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)]"
+            }`}
+          >
+            {epp.shed429
+              ? "HTTP 429 Load Shedding (Sheddable blocked @ KV ≥ 85%)"
+              : `EPP Winner → ${epp.winnerId}`}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 3. Failover Drill */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2 text-xs">
-        <div className="flex items-center justify-between">
-          <span className="font-bold">3. Automated Failover (stream_timeout: 3.0s, num_retries: 0)</span>
-          <label className="flex items-center gap-1.5 text-[11px]">
-            <input type="checkbox" checked={primary503} onChange={(e) => setPrimary503(e.target.checked)} className="accent-rose-400" />
-            Inject 503
-          </label>
-        </div>
-        <label className="block">
-          <div className="flex justify-between text-[11px]">
-            <span className="text-[var(--muted)]">Primary Latency</span>
-            <span className="tabular-nums font-bold">{primaryLatencyMs} ms</span>
+      <Card className="gap-2.5 py-4 text-xs">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
+          <CardTitle className="text-xs font-bold">
+            3. Automated Failover (stream_timeout: 3.0s, num_retries: 0)
+          </CardTitle>
+          <div className="flex items-center gap-2 text-[11px]">
+            <Switch
+              id="m4-inject-503"
+              size="sm"
+              checked={primary503}
+              onCheckedChange={setPrimary503}
+            />
+            <label htmlFor="m4-inject-503" className="cursor-pointer">
+              Inject 503
+            </label>
           </div>
-          <input type="range" min={50} max={5000} step={50} value={primaryLatencyMs} onChange={(e) => setPrimaryLatencyMs(Number(e.target.value))} className="w-full accent-rose-400" />
-        </label>
-        <div className="text-[11px] tabular-nums">
-          Routed: <b className={failover.fallbackTriggered ? "text-amber-400" : "text-emerald-400"}>{failover.routedBackend}</b>
-          {failover.fallbackTriggered ? " (Fallback Triggered — Prod ~3.0–3.5s / Mock ~60ms)" : " (Healthy Primary)"}
-        </div>
-      </div>
+        </CardHeader>
+        <CardContent className="space-y-2.5 px-4 py-0">
+          <div className="space-y-2">
+            <div className="flex justify-between text-[11px]">
+              <span className="text-muted-foreground">Primary Latency</span>
+              <span className="font-bold tabular-nums">{primaryLatencyMs} ms</span>
+            </div>
+            <Slider
+              aria-label="Primary backend latency milliseconds"
+              min={50}
+              max={5000}
+              step={50}
+              value={[primaryLatencyMs]}
+              onValueChange={([v]) => setPrimaryLatencyMs(v)}
+            />
+          </div>
+          <div className="text-[11px] tabular-nums">
+            Routed:{" "}
+            <b className={failover.fallbackTriggered ? "text-[var(--tone-amber)]" : "text-[var(--tone-emerald)]"}>
+              {failover.routedBackend}
+            </b>
+            {failover.fallbackTriggered
+              ? " (Fallback Triggered — Prod ~3.0–3.5s / Mock ~60ms)"
+              : " (Healthy Primary)"}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

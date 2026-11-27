@@ -1,16 +1,43 @@
-import { useEffect, useState } from "react";
-import { Background, Controls, ReactFlow, type Node } from "@xyflow/react";
+import { lazy, Suspense, useState } from "react";
 import { Activity, Check, Copy, Layers, Network, Terminal } from "lucide-react";
-import { getChapterById } from "@/lib/ssot";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getChapterMetaById } from "@/lib/chapterLoader";
 import { useHandbookStore } from "@/store/useHandbookStore";
-import { MODULE_TOPOLOGIES, type TopoNodeMeta } from "./moduleTopologies";
-import { M0RamBudgetSim } from "@/components/simulators/M0RamBudgetSim";
-import { M1BoundedQueueSim } from "@/components/simulators/M1BoundedQueueSim";
-import { M2GpuLifecycleSim } from "@/components/simulators/M2GpuLifecycleSim";
-import { M3PagedAttentionSim } from "@/components/simulators/M3PagedAttentionSim";
-import { M4GatewaySim } from "@/components/simulators/M4GatewaySim";
-import { M5ObservabilitySim } from "@/components/simulators/M5ObservabilitySim";
-import { M6SiamShieldSim } from "@/components/simulators/M6SiamShieldSim";
+import { MODULE_TOPOLOGIES } from "./moduleTopologies";
+
+const M0RamBudgetSim = lazy(() =>
+  import("@/components/simulators/M0RamBudgetSim").then((m) => ({ default: m.M0RamBudgetSim })),
+);
+const M1BoundedQueueSim = lazy(() =>
+  import("@/components/simulators/M1BoundedQueueSim").then((m) => ({ default: m.M1BoundedQueueSim })),
+);
+const M2GpuLifecycleSim = lazy(() =>
+  import("@/components/simulators/M2GpuLifecycleSim").then((m) => ({ default: m.M2GpuLifecycleSim })),
+);
+const M3PagedAttentionSim = lazy(() =>
+  import("@/components/simulators/M3PagedAttentionSim").then((m) => ({ default: m.M3PagedAttentionSim })),
+);
+const M4GatewaySim = lazy(() =>
+  import("@/components/simulators/M4GatewaySim").then((m) => ({ default: m.M4GatewaySim })),
+);
+const M5ObservabilitySim = lazy(() =>
+  import("@/components/simulators/M5ObservabilitySim").then((m) => ({ default: m.M5ObservabilitySim })),
+);
+const M6SiamShieldSim = lazy(() =>
+  import("@/components/simulators/M6SiamShieldSim").then((m) => ({ default: m.M6SiamShieldSim })),
+);
+const TopologyCanvas = lazy(() => import("./TopologyCanvas"));
+
+function StageSkeleton({ label }: { label: string }) {
+  return (
+    <Card className="py-8">
+      <CardContent className="text-center text-xs text-muted-foreground">{label}</CardContent>
+    </Card>
+  );
+}
 
 function renderModuleSimulator(id: string) {
   switch (id) {
@@ -37,16 +64,11 @@ export function VisualizerStage() {
   const activeChapterId = useHandbookStore((s) => s.activeChapterId);
   const activeSectionId = useHandbookStore((s) => s.activeSectionId);
 
-  const chapter = getChapterById(activeChapterId);
+  const chapter = getChapterMetaById(activeChapterId);
   const topo = MODULE_TOPOLOGIES[chapter.id] ?? MODULE_TOPOLOGIES.m0;
 
   const [stageTab, setStageTab] = useState<"simulator" | "topology">("simulator");
-  const [selectedNode, setSelectedNode] = useState<TopoNodeMeta | null>(null);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setSelectedNode(topo.nodes[0]?.data ?? null);
-  }, [chapter.id, topo.nodes]);
 
   const handleCopyVerify = async () => {
     try {
@@ -59,118 +81,104 @@ export function VisualizerStage() {
   };
 
   return (
-    <section className="flex h-full w-full flex-col overflow-y-auto bg-[var(--bg)] p-4 space-y-4">
+    <section
+      aria-label="Interactive Simulator and Topology Stage"
+      className="flex h-full w-full flex-col space-y-4 overflow-y-auto bg-background p-4"
+    >
       {/* Module Telemetry Header */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-2.5 py-0.5 text-xs font-bold text-sky-400">
-              {chapter.code} · {chapter.weeks}
-            </span>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-              {chapter.gate}
-            </span>
+      <Card className="gap-3 py-4">
+        <CardHeader className="px-4 py-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className="border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)] font-bold"
+              >
+                {chapter.code} · {chapter.weeks}
+              </Badge>
+              <Badge
+                variant="outline"
+                className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
+              >
+                {chapter.gate}
+              </Badge>
+            </div>
+            <Badge
+              variant="secondary"
+              data-testid="synced-section-badge"
+              className="max-w-full truncate font-mono text-[11px] text-muted-foreground"
+            >
+              <Layers className="h-3 w-3 text-primary" aria-hidden="true" />
+              {activeSectionId ?? "overview"}
+            </Badge>
           </div>
-          <span
-            data-testid="synced-section-badge"
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)]"
-          >
-            <Layers className="h-3 w-3 text-[var(--primary)]" />
-            {activeSectionId ?? "overview"}
-          </span>
-        </div>
+        </CardHeader>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-[var(--fg)]">{chapter.simulatorName}</h2>
-            <p className="text-xs text-[var(--muted)]">{chapter.simulatorGoal}</p>
+        <CardContent className="flex flex-col gap-3 px-4 py-0 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <CardTitle className="text-sm font-bold text-foreground">{chapter.simulatorName}</CardTitle>
+            <p className="mt-0.5 text-xs text-muted-foreground">{chapter.simulatorGoal}</p>
           </div>
-          <div className="inline-flex shrink-0 rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-0.5 text-xs">
-            <button
-              type="button"
-              data-testid="stage-tab-simulator"
-              onClick={() => setStageTab("simulator")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold ${
-                stageTab === "simulator" ? "bg-[var(--primary)] text-slate-950" : "text-[var(--muted)]"
-              }`}
-            >
-              <Activity className="h-3.5 w-3.5" />
-              Simulator
-            </button>
-            <button
-              type="button"
-              data-testid="stage-tab-topology"
-              onClick={() => setStageTab("topology")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold ${
-                stageTab === "topology" ? "bg-[var(--primary)] text-slate-950" : "text-[var(--muted)]"
-              }`}
-            >
-              <Network className="h-3.5 w-3.5" />
-              Topology
-            </button>
-          </div>
-        </div>
-      </div>
+
+          <Tabs
+            value={stageTab}
+            onValueChange={(v) => setStageTab(v as "simulator" | "topology")}
+            className="shrink-0"
+          >
+            <TabsList className="h-8">
+              <TabsTrigger
+                value="simulator"
+                data-testid="stage-tab-simulator"
+                className="h-7 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                Simulator
+              </TabsTrigger>
+              <TabsTrigger
+                value="topology"
+                data-testid="stage-tab-topology"
+                className="h-7 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
+                <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                Topology
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </CardContent>
+      </Card>
 
       {stageTab === "simulator" ? (
-        renderModuleSimulator(chapter.id)
+        <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator...`} />}>
+          {renderModuleSimulator(chapter.id)}
+        </Suspense>
       ) : (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--elevated)] px-3.5 py-2 text-xs">
-            <span className="font-semibold text-[var(--fg)]">Interactive System Topology ({chapter.code})</span>
-            <span className="text-[11px] text-[var(--muted)]">คลิก Node เพื่อดูรายละเอียด &amp; Guardrail</span>
-          </div>
-          <div style={{ height: 280 }}>
-            <ReactFlow<Node<TopoNodeMeta>>
-              key={chapter.id}
-              nodes={topo.nodes}
-              edges={topo.edges}
-              fitView
-              nodesDraggable={false}
-              onNodeClick={(_e, node) => setSelectedNode(node.data)}
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-          </div>
-          {selectedNode && (
-            <div className="border-t border-[var(--border)] bg-[var(--elevated)]/60 p-3 text-xs space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[var(--fg)]">
-                  {selectedNode.label}{" "}
-                  {selectedNode.port ? <code className="font-mono text-[var(--primary)]">{selectedNode.port}</code> : null}
-                </span>
-                <span className="text-[11px] text-[var(--muted)]">{selectedNode.role}</span>
-              </div>
-              <div className="text-[11px] text-emerald-400">
-                <b>Guardrail:</b> {selectedNode.guardrail}
-              </div>
-            </div>
-          )}
-        </div>
+        <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology...`} />}>
+          <TopologyCanvas chapterId={chapter.id} chapterCode={chapter.code} topo={topo} />
+        </Suspense>
       )}
 
       {/* Canonical Verify Command */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--fg)]">
-            <Terminal className="h-3.5 w-3.5 text-[var(--primary)]" />
+      <Card className="gap-2 py-3.5">
+        <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
+          <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold">
+            <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Lab Verification ({chapter.labDir})
-          </span>
-          <button
-            type="button"
-            onClick={handleCopyVerify}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--elevated)] px-2 py-1 text-xs text-[var(--fg)] hover:border-[var(--primary)]"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          </CardTitle>
+          <Button type="button" variant="outline" size="xs" onClick={handleCopyVerify}>
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-[var(--tone-emerald)]" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             {copied ? "Copied" : "Copy"}
-          </button>
-        </div>
-        <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--code-bg)] p-2.5 font-mono text-xs text-[var(--fg)]">
-          <code>{chapter.verifyCmd}</code>
-        </pre>
-      </div>
+          </Button>
+        </CardHeader>
+        <CardContent className="px-4 py-0">
+          <pre className="overflow-x-auto rounded-lg border border-border bg-[var(--code-bg)] p-2.5 font-mono text-xs text-foreground">
+            <code>{chapter.verifyCmd}</code>
+          </pre>
+        </CardContent>
+      </Card>
     </section>
   );
 }

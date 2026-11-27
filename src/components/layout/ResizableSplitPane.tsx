@@ -34,28 +34,55 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
     [setSplitRatio],
   );
 
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setSplitRatio(splitRatio - 2);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setSplitRatio(splitRatio + 2);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setSplitRatio(35);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setSplitRatio(72);
+      }
+    },
+    [setSplitRatio, splitRatio],
+  );
+
   return (
-    <div ref={containerRef} className="flex min-h-0 flex-1 overflow-hidden">
-      {/* Left Pane (Reader) */}
+    <div
+      ref={containerRef}
+      className="flex min-h-0 flex-1 overflow-hidden"
+      style={{ "--split-ratio": `${splitRatio}%` } as React.CSSProperties}
+    >
+      {/* Left Pane (Reader): 100% width on mobile, splitRatio on lg+ */}
       <div
         className={`min-h-0 min-w-0 flex-1 overflow-hidden ${
           mobileView === "reader" ? "flex" : "hidden lg:flex"
-        }`}
-        style={rightPaneOpen ? { flex: `0 0 ${splitRatio}%` } : undefined}
+        } ${rightPaneOpen ? "lg:basis-[var(--split-ratio)] lg:grow-0 lg:shrink-0" : ""}`}
       >
         {left}
       </div>
 
-      {/* Draggable Divider (Desktop only) */}
+      {/* Draggable & Keyboard-Accessible Divider (Desktop only) */}
       {rightPaneOpen && (
         <div
           role="separator"
+          tabIndex={0}
           aria-orientation="vertical"
           aria-label="Resize handbook and visualizer panes"
+          aria-valuenow={splitRatio}
+          aria-valuemin={35}
+          aria-valuemax={72}
           onPointerDown={onPointerDown}
-          className="hidden lg:flex w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-[var(--border)]/60 transition-colors hover:bg-[var(--primary)]"
+          onKeyDown={onKeyDown}
+          className="hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-border/60 transition-colors hover:bg-primary focus-visible:bg-primary lg:flex"
         >
-          <div className="h-8 w-0.5 rounded-full bg-[var(--muted)]/50" />
+          <div className="h-8 w-0.5 rounded-full bg-muted-foreground/50" />
         </div>
       )}
 

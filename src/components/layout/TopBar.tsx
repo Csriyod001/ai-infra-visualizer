@@ -1,6 +1,9 @@
 import { BookOpen, Cpu, Moon, PanelLeft, PanelRight, Search, Sun } from "lucide-react";
-import { CHAPTER_REGISTRY } from "@/lib/ssot";
-import { useHandbookStore } from "@/store/useHandbookStore";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CHAPTER_META } from "@/lib/chapterLoader";
+import { useHandbookStore, type MobileView } from "@/store/useHandbookStore";
 
 export function TopBar() {
   const theme = useHandbookStore((s) => s.theme);
@@ -14,99 +17,115 @@ export function TopBar() {
   const setSearchOpen = useHandbookStore((s) => s.setSearchOpen);
   const completedChapters = useHandbookStore((s) => s.completedChapters);
 
-  const completedCount = CHAPTER_REGISTRY.filter((c) => completedChapters[c.id]).length;
+  const completedCount = CHAPTER_META.filter((c) => completedChapters[c.id]).length;
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--card)] px-3 sm:px-4">
-      <div className="flex items-center gap-2.5 min-w-0">
-        <button
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2.5 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2">
+        <Button
           type="button"
+          variant="outline"
+          size="icon-sm"
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--elevated)] text-[var(--fg)] hover:border-[var(--primary)]"
+          aria-expanded={sidebarOpen}
           aria-label="Toggle chapter sidebar"
         >
-          <PanelLeft className="h-4 w-4" />
-        </button>
+          <PanelLeft className="h-4 w-4" aria-hidden="true" />
+        </Button>
 
-        <div className="flex items-center gap-2 min-w-0">
-          <Cpu className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-          <span className="truncate text-sm font-bold tracking-tight">AI Infra Visualizer</span>
-          <span className="hidden sm:inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 tabular-nums">
-            SSOT {CHAPTER_REGISTRY.length}/{CHAPTER_REGISTRY.length}
+        <div className="flex min-w-0 items-center gap-2">
+          <Cpu className="hidden h-4 w-4 shrink-0 text-primary sm:block" aria-hidden="true" />
+          <span className="hidden truncate text-sm font-bold tracking-tight sm:inline">
+            AI Infra Visualizer
           </span>
-          <span className="hidden md:inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-            {completedCount}/{CHAPTER_REGISTRY.length} Done
-          </span>
+          <Badge
+            variant="outline"
+            className="hidden border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold tabular-nums sm:inline-flex"
+          >
+            SSOT {CHAPTER_META.length}/{CHAPTER_META.length}
+          </Badge>
+          <Badge
+            variant="secondary"
+            className="hidden font-medium text-muted-foreground tabular-nums md:inline-flex"
+          >
+            {completedCount}/{CHAPTER_META.length} Done
+          </Badge>
         </div>
       </div>
 
       {/* Mobile Dual-Pane Switch */}
-      <div className="flex lg:hidden items-center rounded-lg border border-[var(--border)] bg-[var(--elevated)] p-0.5 text-xs">
-        <button
-          type="button"
-          onClick={() => setMobileView("reader")}
-          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
-            mobileView === "reader"
-              ? "bg-[var(--primary)] text-slate-950 font-semibold"
-              : "text-[var(--muted)]"
-          }`}
-        >
-          <BookOpen className="h-3.5 w-3.5" />
-          Reader
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileView("visualizer")}
-          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium ${
-            mobileView === "visualizer"
-              ? "bg-[var(--primary)] text-slate-950 font-semibold"
-              : "text-[var(--muted)]"
-          }`}
-        >
-          <Cpu className="h-3.5 w-3.5" />
-          Visualizer
-        </button>
-      </div>
+      <Tabs
+        value={mobileView}
+        onValueChange={(v) => setMobileView(v as MobileView)}
+        className="lg:hidden"
+      >
+        <TabsList className="h-8">
+          <TabsTrigger
+            value="reader"
+            className="h-7 gap-1 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            Reader
+          </TabsTrigger>
+          <TabsTrigger
+            value="visualizer"
+            className="h-7 gap-1 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+          >
+            <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
+            Visualizer
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-      <div className="flex items-center gap-2">
-        <button
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           data-testid="search-trigger"
           onClick={() => setSearchOpen(true)}
-          className="inline-flex h-8 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-2.5 text-xs text-[var(--muted)] hover:border-[var(--primary)] hover:text-[var(--fg)]"
+          aria-label="ค้นหาในหนังสือ"
+          className="px-2 sm:px-2.5 text-xs text-muted-foreground hover:text-foreground"
         >
-          <Search className="h-3.5 w-3.5" />
+          <Search className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">ค้นหาในหนังสือ</span>
-          <kbd className="hidden md:inline rounded border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.2 font-mono text-[10px]">
+          <kbd className="hidden rounded border border-border bg-background px-1.5 font-mono text-[10px] md:inline">
             ⌘K
           </kbd>
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant={rightPaneOpen ? "secondary" : "outline"}
+          size="sm"
           data-testid="toggle-visualizer"
           onClick={() => setRightPaneOpen(!rightPaneOpen)}
-          className={`hidden lg:inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-            rightPaneOpen
-              ? "border-[var(--primary)]/50 bg-[var(--primary)]/10 text-[var(--primary)]"
-              : "border-[var(--border)] bg-[var(--elevated)] text-[var(--muted)]"
-          }`}
+          aria-expanded={rightPaneOpen}
           aria-label="Toggle visualizer pane"
+          className={`hidden text-xs lg:inline-flex ${
+            rightPaneOpen ? "border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)]" : ""
+          }`}
         >
-          <PanelRight className="h-3.5 w-3.5" />
+          <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Visualizer</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           data-testid="theme-toggle"
           onClick={toggleTheme}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--elevated)] px-2.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--primary)]"
           aria-label="Toggle color theme"
+          className="px-2 sm:px-2.5 text-xs"
         >
-          {theme === "dark" ? <Moon className="h-3.5 w-3.5 text-sky-400" /> : <Sun className="h-3.5 w-3.5 text-amber-500" />}
+          {theme === "dark" ? (
+            <Moon className="h-3.5 w-3.5 text-[var(--tone-cyan)]" aria-hidden="true" />
+          ) : (
+            <Sun className="h-3.5 w-3.5 text-[var(--tone-amber)]" aria-hidden="true" />
+          )}
           <span className="hidden sm:inline">{theme === "dark" ? "Dark" : "Light"}</span>
-        </button>
+        </Button>
       </div>
     </header>
   );
