@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { CheckCircle2, Circle, X } from "lucide-react";
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { extractHeadings } from "@/lib/markdown";
 import { CHAPTER_META, getChapterMetaById, prefetchChapter } from "@/lib/chapterLoader";
@@ -34,50 +35,57 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
         type="button"
         aria-label="Close navigation drawer"
         onClick={() => setSidebarOpen(false)}
-        className="fixed inset-0 top-14 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
+        className="fixed inset-0 top-14 z-30 bg-black/55 lg:hidden"
       />
 
       <aside
         aria-label="Handbook curriculum navigation"
-        className="fixed inset-y-0 top-14 left-0 z-40 flex h-[calc(100vh-3.5rem)] w-72 shrink-0 flex-col border-r border-border bg-card shadow-2xl lg:static lg:z-auto lg:h-full lg:shadow-none"
+        className="fixed inset-y-0 top-14 left-0 z-40 flex h-[calc(100vh-3.5rem)] w-72 shrink-0 flex-col border-r border-border bg-card shadow-xl lg:static lg:z-auto lg:h-full lg:w-64 lg:shadow-none"
       >
         <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Curriculum Modules (M0–M6)
+            Curriculum (M0–M6)
           </span>
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden"
+            className="size-9 lg:hidden"
             aria-label="Close chapter sidebar"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-2.5">
-          <nav aria-label="Handbook chapters" className="space-y-1.5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-2 py-2.5">
+          <nav aria-label="Handbook chapters" className="space-y-0.5">
             {CHAPTER_META.map((ch) => {
               const active = ch.id === activeChapterId;
               const done = !!completedChapters[ch.id];
               return (
                 <div
                   key={ch.id}
-                  className={`flex items-start gap-2 rounded-xl border p-2.5 transition-colors ${
-                    active
-                      ? "border-primary bg-[var(--tone-cyan-bg)]"
-                      : "border-transparent bg-secondary/60 hover:border-border"
+                  className={`relative flex min-h-[40px] items-start gap-1.5 rounded-[var(--radius-control)] px-2 py-2 transition-colors duration-150 ${
+                    active ? "bg-surface-active" : "hover:bg-secondary/70"
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="active-chapter-indicator"
+                      transition={{ type: "spring", stiffness: 450, damping: 34, mass: 0.8 }}
+                      aria-hidden="true"
+                      className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-primary"
+                    />
+                  )}
+
                   <button
                     type="button"
                     data-testid={`complete-${ch.id}`}
                     onClick={() => toggleComplete(ch.id)}
                     aria-pressed={done}
                     aria-label={`Mark ${ch.code} complete`}
-                    className="mt-0.5 shrink-0 rounded-sm text-muted-foreground hover:text-[var(--tone-emerald)]"
+                    className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-muted-foreground transition-colors hover:bg-secondary hover:text-[var(--tone-emerald)] sm:size-6"
                   >
                     {done ? (
                       <CheckCircle2 className="h-4 w-4 text-[var(--tone-emerald)]" aria-hidden="true" />
@@ -96,19 +104,23 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
                       selectChapter(ch.id);
                       closeOnMobile();
                     }}
-                    className="min-w-0 flex-1 text-left"
+                    className="min-w-0 flex-1 cursor-pointer text-left"
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <span
-                        className={`text-[11px] font-bold ${
-                          active ? "text-[var(--tone-cyan)]" : "text-muted-foreground"
+                        className={`font-mono text-[11px] font-bold ${
+                          active ? "text-primary" : "text-muted-foreground"
                         }`}
                       >
                         {ch.code}
                       </span>
                       <span className="truncate text-[10px] text-muted-foreground">{ch.weeks}</span>
                     </div>
-                    <div className="mt-0.5 text-xs font-semibold leading-snug text-foreground">
+                    <div
+                      className={`mt-0.5 text-xs leading-snug ${
+                        active ? "font-semibold text-foreground" : "font-medium text-foreground/90"
+                      }`}
+                    >
                       {ch.shortTitle}
                     </div>
                   </button>
@@ -122,7 +134,7 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
             <div className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               On This Page ({activeChapter.code})
             </div>
-            <ul className="space-y-1">
+            <ul className="ml-2 space-y-0.5 border-l border-border">
               {headings.map((h) => {
                 const isCurrent = activeSectionId === h.id;
                 return (
@@ -134,12 +146,12 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
                         onJumpToHeading(h.id);
                         closeOnMobile();
                       }}
-                      className={`w-full rounded-lg px-2 py-1.5 text-left text-xs leading-snug transition-colors ${
-                        h.level === 3 ? "pl-4 text-[11px]" : "font-medium"
+                      className={`-ml-px w-full cursor-pointer border-l-2 py-1.5 pr-2 text-left text-xs leading-snug transition-colors duration-150 ${
+                        h.level === 3 ? "pl-4 text-[11px]" : "pl-2.5 font-medium"
                       } ${
                         isCurrent
-                          ? "bg-[var(--tone-cyan-bg)] font-semibold text-[var(--tone-cyan)]"
-                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          ? "border-primary bg-surface-active/60 font-semibold text-primary"
+                          : "border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground"
                       }`}
                     >
                       {h.text}
@@ -149,6 +161,10 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
               })}
             </ul>
           </div>
+        </div>
+
+        <div className="border-t border-border px-3.5 py-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+          SSOT {CHAPTER_META.length}/{CHAPTER_META.length} · Read-only
         </div>
       </aside>
     </>

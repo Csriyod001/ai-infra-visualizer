@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { getCachedChapterContent, loadChapterContent } from "@/lib/chapterLoader";
 import { getHashChapterId, useHandbookStore } from "@/store/useHandbookStore";
 import { TopBar } from "@/components/layout/TopBar";
@@ -136,6 +137,7 @@ export default function App() {
   );
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
       <a
         href="#main-content"
@@ -186,5 +188,6 @@ export default function App() {
         </Suspense>
       )}
     </div>
+    </MotionConfig>
   );
 }

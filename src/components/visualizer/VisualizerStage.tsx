@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Activity, Check, Copy, Layers, Network, Plug, Sparkles, Terminal } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Activity, Cpu, Layers, Network, Play, Plug, Radio, Sparkles, Terminal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getChapterMetaById } from "@/lib/chapterLoader";
-import { getSectionPresetSuggestion } from "@/lib/sectionPresets";
+import { getSectionPresetSuggestion, getTraceScenarioForPreset } from "@/lib/sectionPresets";
 import { useHandbookStore } from "@/store/useHandbookStore";
+import { useSimulationStore, type WorkbenchMode } from "@/store/useSimulationStore";
 import { MODULE_TOPOLOGIES } from "./moduleTopologies";
 
 const M0RamBudgetSim = lazy(() =>
@@ -34,9 +36,9 @@ const TopologyCanvas = lazy(() => import("./TopologyCanvas"));
 
 function StageSkeleton({ label }: { label: string }) {
   return (
-    <Card className="py-8">
-      <CardContent className="text-center text-xs text-muted-foreground">{label}</CardContent>
-    </Card>
+    <div className="rounded-[var(--radius-container)] border border-border bg-secondary/40 py-8 text-center text-xs text-muted-foreground">
+      {label}
+    </div>
   );
 }
 
@@ -64,106 +66,79 @@ function renderModuleSimulator(id: string, isActive: boolean) {
 export function VisualizerStage() {
   const activeChapterId = useHandbookStore((s) => s.activeChapterId);
   const activeSectionId = useHandbookStore((s) => s.activeSectionId);
+  const simPreset = useHandbookStore((s) => s.simPreset);
   const applySimPreset = useHandbookStore((s) => s.applySimPreset);
   const setBridgeOpen = useHandbookStore((s) => s.setBridgeOpen);
+  const setChapterScenario = useSimulationStore((s) => s.setChapterScenario);
+  const startChapterScenario = useSimulationStore((s) => s.startChapterScenario);
+  const workbenchMode = useSimulationStore((s) => s.workbenchMode);
+  const setWorkbenchMode = useSimulationStore((s) => s.setWorkbenchMode);
+
+  useEffect(() => {
+    if (!simPreset) return;
+    const scenarioId = getTraceScenarioForPreset(simPreset.chapterId, simPreset.presetId);
+    if (scenarioId) {
+      setChapterScenario(simPreset.chapterId, scenarioId);
+    }
+  }, [simPreset, setChapterScenario]);
 
   const chapter = getChapterMetaById(activeChapterId);
   const topo = MODULE_TOPOLOGIES[chapter.id] ?? MODULE_TOPOLOGIES.m0;
   const presetSuggestion = getSectionPresetSuggestion(chapter.id, activeSectionId);
 
   const [stageTab, setStageTab] = useState<"simulator" | "topology">("simulator");
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  const handleCopyVerify = async () => {
-    try {
-      await navigator.clipboard?.writeText(chapter.verifyCmd);
-      setCopied(true);
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // ignore clipboard restrictions
-    }
-  };
 
   return (
     <section
       aria-label="Interactive Simulator and Topology Stage"
-      className="flex h-full w-full flex-col space-y-4 overflow-y-auto bg-background p-4"
+      className="flex h-full w-full flex-col overflow-y-auto bg-card"
     >
-      {/* Module Telemetry Header */}
-      <Card className="shrink-0 gap-3 overflow-hidden py-4">
-        <CardHeader className="min-w-0 grid-cols-1 px-4 py-0">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                variant="outline"
-                className="border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)] font-bold"
-              >
-                {chapter.code} · {chapter.weeks}
-              </Badge>
-              <Badge
-                variant="outline"
-                className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
-              >
-                {chapter.gate}
-              </Badge>
-            </div>
+      {/* Unified Stage Header */}
+      <div className="shrink-0 space-y-2.5 border-b border-border bg-card px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge tone="cyan" className="font-mono font-bold">
+              {chapter.code} · {chapter.weeks}
+            </Badge>
+            <Badge tone="emerald" className="font-semibold">
+              {chapter.gate}
+            </Badge>
             <Badge
-              variant="secondary"
-              data-testid="synced-section-badge"
-              title={activeSectionId ?? "overview"}
-              className="min-w-0 max-w-full shrink font-mono text-[11px] text-muted-foreground"
+              tone="amber"
+              data-testid="guardrail-10-badge"
+              title="SPEC Guardrail #10: ตัวเลขจำลอง Mock/Local ไม่ใช่ Production Cloud GPU SLA"
+              className="font-mono text-[10px]"
             >
-              <Layers className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
-              <span className="truncate">{activeSectionId ?? "overview"}</span>
+              SIM/MOCK ≠ PROD GPU SLA
             </Badge>
           </div>
-          {presetSuggestion && (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] px-2.5 py-1.5 text-[11px]">
-              <span className="min-w-0 text-foreground">
-                <b className="text-[var(--tone-cyan)]">Section Preset:</b> {presetSuggestion.description}
-              </span>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                data-testid="apply-section-preset"
-                onClick={() => {
-                  setStageTab("simulator");
-                  applySimPreset(chapter.id, presetSuggestion.presetId);
-                }}
-                className="h-6 shrink-0 border-[var(--tone-cyan-border)] bg-card px-2 text-[10px] font-semibold text-[var(--tone-cyan)]"
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                Apply: {presetSuggestion.label}
-              </Button>
-            </div>
-          )}
-        </CardHeader>
+          <Badge
+            tone="neutral"
+            data-testid="synced-section-badge"
+            title={activeSectionId ?? "overview"}
+            className="min-w-0 max-w-full shrink font-mono text-[11px]"
+          >
+            <Layers className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{activeSectionId ?? "overview"}</span>
+          </Badge>
+        </div>
 
-        <CardContent className="flex flex-col gap-3 px-4 py-0 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <CardTitle className="text-sm font-bold text-foreground">{chapter.simulatorName}</CardTitle>
+            <h2 className="text-sm font-bold text-foreground">{chapter.simulatorName}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">{chapter.simulatorGoal}</p>
           </div>
 
           <Tabs
             value={stageTab}
             onValueChange={(v) => setStageTab(v as "simulator" | "topology")}
-            className="shrink-0"
+            className="w-full shrink-0 sm:w-auto"
           >
-            <TabsList className="h-8">
+            <TabsList className="w-full sm:w-auto">
               <TabsTrigger
                 value="simulator"
                 data-testid="stage-tab-simulator"
-                className="h-7 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                className="min-h-10 gap-1.5 px-3 text-xs sm:min-h-8"
               >
                 <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 Simulator
@@ -171,59 +146,154 @@ export function VisualizerStage() {
               <TabsTrigger
                 value="topology"
                 data-testid="stage-tab-topology"
-                className="h-7 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                className="min-h-10 gap-1.5 px-3 text-xs sm:min-h-8"
               >
                 <Network className="h-3.5 w-3.5" aria-hidden="true" />
                 Topology
               </TabsTrigger>
             </TabsList>
           </Tabs>
-        </CardContent>
-      </Card>
+        </div>
 
-      <div
-        hidden={stageTab !== "simulator"}
-        className={stageTab === "simulator" ? undefined : "hidden"}
-        data-testid="stage-simulator-panel"
-      >
-        <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator...`} />}>
-          {renderModuleSimulator(chapter.id, stageTab === "simulator")}
-        </Suspense>
+        {/* Workbench Execution Mode Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Workbench Mode
+          </span>
+          <Tabs
+            value={workbenchMode}
+            onValueChange={(v) => {
+              const mode = v as WorkbenchMode;
+              setWorkbenchMode(mode);
+              if (mode !== "offline") {
+                setStageTab("topology");
+              }
+            }}
+            className="w-full sm:w-auto"
+          >
+            <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
+              <TabsTrigger
+                value="offline"
+                data-testid="workbench-mode-offline"
+                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+              >
+                <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Offline Sim</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="python-bridge"
+                data-testid="workbench-mode-python-bridge"
+                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+              >
+                <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Run Python Lab</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="live-tap"
+                data-testid="workbench-mode-live-tap"
+                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+              >
+                <Radio className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Live Cluster Tap</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {presetSuggestion && (
+          <StatusBanner
+            tone="cyan"
+            icon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+            className="items-center"
+          >
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0 text-foreground">
+                <b className="text-[var(--tone-cyan)]">Section Preset:</b> {presetSuggestion.description}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="apply-section-preset"
+                  onClick={() => {
+                    setStageTab("simulator");
+                    applySimPreset(chapter.id, presetSuggestion.presetId);
+                  }}
+                  className="h-9 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Apply: {presetSuggestion.label}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  data-testid="play-section-trace"
+                  onClick={() => {
+                    applySimPreset(chapter.id, presetSuggestion.presetId);
+                    startChapterScenario(chapter.id, presetSuggestion.traceScenarioId);
+                    setStageTab("topology");
+                  }}
+                  className="h-9 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  Play Trace
+                </Button>
+              </div>
+            </div>
+          </StatusBanner>
+        )}
       </div>
-      {stageTab === "topology" && (
-        <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology...`} />}>
-          <TopologyCanvas chapterId={chapter.id} chapterCode={chapter.code} topo={topo} />
-        </Suspense>
-      )}
 
-      {/* Canonical Verify Command */}
-      <Card className="shrink-0 gap-2 py-3.5">
-        <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
-          <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold">
+      {/* Stage Body */}
+      <div className="flex-1 px-4 py-4">
+        <div
+          hidden={stageTab !== "simulator"}
+          className={stageTab === "simulator" ? undefined : "hidden"}
+          data-testid="stage-simulator-panel"
+        >
+          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator...`} />}>
+            {renderModuleSimulator(chapter.id, stageTab === "simulator")}
+          </Suspense>
+        </div>
+        {stageTab === "topology" && (
+          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology...`} />}>
+            <TopologyCanvas chapterId={chapter.id} chapterCode={chapter.code} topo={topo} />
+          </Suspense>
+        )}
+      </div>
+
+      {/* Lab Verification Footer Band */}
+      <div className="shrink-0 space-y-2 border-t border-border bg-secondary/30 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             Lab Verification ({chapter.labDir})
-          </CardTitle>
+          </div>
           <div className="flex items-center gap-1.5">
-            <Button type="button" variant="outline" size="xs" onClick={() => setBridgeOpen(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setBridgeOpen(true)}
+              className="h-9 px-2.5 text-xs sm:h-7"
+            >
               <Plug className="h-3.5 w-3.5" aria-hidden="true" />
               Run in Bridge
             </Button>
-            <Button type="button" variant="outline" size="xs" onClick={handleCopyVerify}>
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-[var(--tone-emerald)]" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {copied ? "Copied" : "Copy"}
-            </Button>
+            <CopyButton
+              text={chapter.verifyCmd}
+              size="sm"
+              variant="outline"
+              className="h-9 px-2.5 text-xs sm:h-7"
+            />
           </div>
-        </CardHeader>
-        <CardContent className="px-4 py-0">
-          <pre className="overflow-x-auto rounded-lg border border-border bg-[var(--code-bg)] p-2.5 font-mono text-xs text-foreground">
-            <code>{chapter.verifyCmd}</code>
-          </pre>
-        </CardContent>
-      </Card>
+        </div>
+        <pre className="overflow-x-auto rounded-[var(--radius-control)] border border-border bg-[var(--code-bg)] px-3 py-2 font-mono text-xs text-foreground">
+          <code>{chapter.verifyCmd}</code>
+        </pre>
+      </div>
     </section>
   );
 }

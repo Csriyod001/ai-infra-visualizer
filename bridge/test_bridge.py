@@ -101,3 +101,108 @@ def test_python_vram_parity_vectors():
         },
     )
     assert bad_precision.status_code == 400
+
+
+def test_trace_api_m1_m4_m5_m6():
+    # M1 bounded 429 burst
+    r_m1 = client.post("/api/trace/m1/m1-bounded-429-vs-zombie", json={"config": {"bounded": True}})
+    assert r_m1.status_code == 200
+    d_m1 = r_m1.json()
+    assert d_m1["chapterId"] == "m1"
+    assert len(d_m1["events"]) == 3
+    assert d_m1["events"][0]["pdu"]["after"]["accepted_200"] >= 1
+
+    # M1 unwritable HF_HOME
+    r_m1_hf = client.post("/api/trace/m1/m1-unmount-hf-home", json={})
+    assert r_m1_hf.status_code == 200
+    assert "503" in r_m1_hf.json()["events"][0]["label"]
+
+    # M4 PDPA + Cache Hit
+    r_m4 = client.post("/api/trace/m4/m4-pdpa-cache-hit", json={})
+    assert r_m4.status_code == 200
+    d_m4 = r_m4.json()
+    assert "<THAI_ID_REDACTED>" in d_m4["events"][0]["pdu"]["after"]["masked_prompt"]
+    assert d_m4["events"][2]["status"] == "cached"
+
+    # M4 Failover 503
+    r_m4_fail = client.post("/api/trace/m4/m4-failover-503", json={})
+    assert r_m4_fail.status_code == 200
+    assert r_m4_fail.json()["events"][1]["status"] == "failover"
+
+    # M5 KEDA + PrometheusRule
+    r_m5 = client.post(
+        "/api/trace/m5/m5-inc-2026-1111",
+        json={"config": {"waitingQueue": 18, "kvUsagePct": 94}},
+    )
+    assert r_m5.status_code == 200
+    d_m5 = r_m5.json()
+    assert d_m5["events"][2]["pdu"]["after"]["desired_replicas"] == 3
+
+    # M6 SiamShield 5-stage capstone
+    r_m6 = client.post("/api/trace/m6/m6-perfect-storm", json={})
+    assert r_m6.status_code == 200
+    d_m6 = r_m6.json()
+    assert d_m6["chapterId"] == "m6"
+    assert len(d_m6["events"]) == 5
+    assert d_m6["events"][4]["pdu"]["after"]["desired_replicas"] == 3
+
+    # Unsupported module returns 404
+    r_m0 = client.post("/api/trace/m0/m0-16gb-safe", json={})
+    assert r_m0.status_code == 404
+
+
+def test_handbook_file_and_path_traversal_guard():
+    ok = client.get(
+        "/api/handbook/file",
+        params={"path": "labs/m1-foundations/app/main.py", "symbol": "predict"},
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["language"] == "python"
+    assert body["totalLines"] > 100
+    assert body["highlightStart"] is not None
+
+    for bad_path in (
+        "../../etc/passwd",
+        "../visualizer/package.json",
+        "/etc/passwd",
+        "labs\\m1-foundations\\app\\main.py",
+        "",
+    ):
+        resp = client.get("/api/handbook/file", params={"path": bad_path})
+        assert resp.status_code == 400, f"Expected 400 for {bad_path!r}, got {resp.status_code}"
+
+
+def test_live_probe_ssrf_guard_and_loopback_trace():
+    for bad_url in (
+        "http://example.com/v1/chat/completions",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://127.0.0.1@evil.com/v1/chat/completions",
+    ):
+        r1 = client.post(
+            "/api/live/probe-request",
+            json={"target_url": bad_url, "metrics_url": "http://127.0.0.1:8000/metrics"},
+        )
+        assert r1.status_code == 400
+
+    r_bad_metrics = client.post(
+        "/api/live/probe-request",
+        json={"target_url": "http://127.0.0.1:8000/v1/chat/completions", "metrics_url": "http://evil.com/metrics"},
+    )
+    assert r_bad_metrics.status_code == 400
+
+    # Loopback target (even if local port is closed) returns a clean 3-step SimulationSession
+    r_ok = client.post(
+        "/api/live/probe-request",
+        json={
+            "target_url": "http://127.0.0.1:59999/v1/chat/completions",
+            "metrics_url": "http://127.0.0.1:59999/metrics",
+            "prompt": "probe test",
+            "chapter_id": "m4",
+        },
+    )
+    assert r_ok.status_code == 200
+    session = r_ok.json()
+    assert session["chapterId"] == "m4"
+    assert len(session["events"]) == 3
+    assert "Guardrail #10" in session["modeNote"]

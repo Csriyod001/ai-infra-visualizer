@@ -9,6 +9,7 @@ test("phase 3 standalone mode: 29 interview cards, mastered persistence, and off
 
   await page.goto("/");
   await page.getByTestId("chapter-btn-m6").click();
+  await page.getByTestId("m6-tab-cards").click();
 
   // Verify 29 Interview Defense Cards & module filtering
   await expect(page.getByTestId("m6-cards-header")).toContainText("1/29");
@@ -22,6 +23,7 @@ test("phase 3 standalone mode: 29 interview cards, mastered persistence, and off
 
   // Reload & verify mastered card persisted
   await page.reload();
+  await page.getByTestId("m6-tab-cards").click();
   await expect(page.getByTestId("m6-mastered-count")).toContainText("1/29 Mastered");
 
   // Open Live Bridge Modal in standalone mode -> 0 console errors
@@ -29,6 +31,14 @@ test("phase 3 standalone mode: 29 interview cards, mastered persistence, and off
   await expect(page.getByTestId("bridge-status-badge")).toContainText("Standalone Mode");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("bridge-status-badge")).toBeHidden();
+
+  // Verify Workbench Mode Switcher & Code X-Ray offline notice produce 0 console errors
+  await page.getByTestId("stage-tab-topology").click();
+  await expect(page.getByTestId("workbench-mode-offline")).toBeVisible();
+  await expect(page.getByTestId("workbench-mode-python-bridge")).toBeVisible();
+  await expect(page.getByTestId("workbench-mode-live-tap")).toBeVisible();
+  await page.getByTestId("inspector-tab-xray").click();
+  await expect(page.getByTestId("code-xray-offline-notice")).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -93,6 +103,28 @@ test.describe("phase 3 live FastAPI bridge integration", () => {
     await expect(page.getByTestId("bridge-status-badge")).toContainText("Bridge Live");
     await page.getByRole("tab", { name: "Python Labs" }).click();
     await expect(page.getByTestId("bridge-run-m6-capstone")).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+
+    // Switch to M4 -> Run Python Lab (Bridge) -> verify real Python trace & Code X-Ray
+    await page.getByTestId("chapter-btn-m4").click();
+    await page.getByTestId("workbench-mode-python-bridge").click();
+    await expect(page.getByTestId("python-bridge-status-badge")).toContainText("Python Lab Live", {
+      timeout: 10_000,
+    });
+    await expect(page.getByTestId("trace-narration")).toContainText("PDPA");
+    await expect(page.getByTestId("guardrail-10-badge")).toBeVisible();
+
+    // Open Code X-Ray tab and verify real handbook Python file is highlighted
+    await page.getByTestId("inspector-tab-xray").click();
+    await expect(page.getByTestId("code-xray-viewer")).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId("code-xray-viewer")).toContainText("PDPAPIIMasker");
+
+    // Switch to Live Cluster Tap -> send probe -> switch back to Inspector tab -> verify live trace session
+    await page.getByTestId("workbench-mode-live-tap").click();
+    await expect(page.getByTestId("live-tap-bar")).toBeVisible();
+    await page.getByTestId("live-tap-probe-btn").click();
+    await page.getByTestId("inspector-tab-details").click();
+    await expect(page.getByTestId("trace-narration")).toContainText("8000", { timeout: 10_000 });
 
     expect(errors).toEqual([]);
   });

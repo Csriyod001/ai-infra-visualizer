@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Activity, Check, Copy, Play, Plug, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, AlertTriangle, Play, Plug, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MODEL_CATALOG, calculateVramSizing } from "@/engine/vram";
 import {
@@ -55,14 +57,6 @@ export default function LiveBridgeModal() {
   const [parityRows, setParityRows] = useState<ParityCheckRow[] | null>(null);
   const [parityError, setParityError] = useState<string | null>(null);
   const [runningParity, setRunningParity] = useState(false);
-  const [copiedCmd, setCopiedCmd] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    };
-  }, []);
 
   // Re-hydrate services & allowlisted labs if modal was closed and re-opened while connected
   useEffect(() => {
@@ -220,19 +214,15 @@ export default function LiveBridgeModal() {
 
   return (
     <Dialog open={bridgeOpen} onOpenChange={setBridgeOpen}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[88vh] overflow-y-auto p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
-          <div className="flex flex-wrap items-center gap-2 pr-6">
+          <div className="flex flex-wrap items-center gap-2 pr-10">
             <Plug className="h-4 w-4 text-primary" aria-hidden="true" />
             <DialogTitle className="text-base">Optional Local FastAPI Live Bridge</DialogTitle>
             <Badge
-              variant="outline"
               data-testid="bridge-status-badge"
-              className={
-                bridgeConnected
-                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold"
-                  : "border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)] font-semibold"
-              }
+              tone={bridgeConnected ? "emerald" : "cyan"}
+              className="font-semibold"
             >
               {bridgeConnected ? "Bridge Live" : "Standalone Mode"}
             </Badge>
@@ -243,20 +233,28 @@ export default function LiveBridgeModal() {
         </DialogHeader>
 
         <Tabs defaultValue="status" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 text-xs">
-            <TabsTrigger value="status">Status &amp; Ports</TabsTrigger>
-            <TabsTrigger value="labs">Python Labs</TabsTrigger>
-            <TabsTrigger value="metrics">V1 /metrics</TabsTrigger>
-            <TabsTrigger value="parity">VRAM Parity</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4 text-xs">
+            <TabsTrigger value="status" className="min-h-10 sm:min-h-9 text-xs">
+              Status &amp; Ports
+            </TabsTrigger>
+            <TabsTrigger value="labs" className="min-h-10 sm:min-h-9 text-xs">
+              Python Labs
+            </TabsTrigger>
+            <TabsTrigger value="metrics" className="min-h-10 sm:min-h-9 text-xs">
+              V1 /metrics
+            </TabsTrigger>
+            <TabsTrigger value="parity" className="min-h-10 sm:min-h-9 text-xs">
+              VRAM Parity
+            </TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Status & Canonical Ports */}
           <TabsContent value="status" className="space-y-3 pt-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <label htmlFor="bridge-url-input" className="sr-only">
                 Local Bridge URL
               </label>
-              <input
+              <Input
                 id="bridge-url-input"
                 type="url"
                 value={bridgeUrl}
@@ -269,14 +267,15 @@ export default function LiveBridgeModal() {
                     setLabs([]);
                   }
                 }}
-                className="min-w-0 flex-1 rounded-md border border-border bg-secondary px-3 py-1.5 font-mono text-xs text-foreground"
+                className="min-w-0 flex-1 font-mono text-xs"
               />
               <Button
                 type="button"
-                size="sm"
+                size="default"
                 data-testid="bridge-connect-btn"
                 onClick={handleConnect}
                 disabled={connecting}
+                className="w-full sm:w-auto"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${connecting ? "animate-spin" : ""}`} aria-hidden="true" />
                 {connecting ? "Connecting..." : bridgeConnected ? "Refresh" : "Connect Bridge"}
@@ -284,64 +283,49 @@ export default function LiveBridgeModal() {
             </div>
 
             {connectError && (
-              <div className="rounded-lg border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] p-2.5 text-[11px] text-[var(--tone-amber)]">
+              <StatusBanner tone="amber" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
                 {connectError}
-              </div>
+              </StatusBanner>
             )}
 
-            <Card className="gap-2 py-3">
-              <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
-                <CardTitle className="text-xs font-semibold">วิธีเปิดใช้งาน Local Bridge (Optional)</CardTitle>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard?.writeText("pnpm bridge:dev");
-                      setCopiedCmd(true);
-                      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-                      copyTimerRef.current = window.setTimeout(() => setCopiedCmd(false), 1500);
-                    } catch {
-                      // ignore clipboard restrictions
-                    }
-                  }}
+            <div className="space-y-2.5 rounded-[var(--radius-container)] border border-border bg-secondary/40 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  วิธีเปิดใช้งาน Local Bridge (Optional)
+                </span>
+                <CopyButton text="pnpm bridge:dev" size="sm" />
+              </div>
+              <pre className="overflow-x-auto rounded-[var(--radius-control)] border border-border bg-[var(--code-bg)] p-2.5 font-mono text-[11px] text-foreground">
+                <code>pnpm bridge:dev</code>
+              </pre>
+              {health && (
+                <StatusBanner
+                  tone="emerald"
+                  icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                  className="font-mono tabular-nums text-[11px]"
                 >
-                  {copiedCmd ? <Check className="h-3 w-3 text-[var(--tone-emerald)]" /> : <Copy className="h-3 w-3" />}
-                  {copiedCmd ? "Copied" : "Copy"}
-                </Button>
-              </CardHeader>
-              <CardContent className="px-4 py-0">
-                <pre className="rounded-md border border-border bg-[var(--code-bg)] p-2 font-mono text-[11px] text-foreground">
-                  <code>pnpm bridge:dev</code>
-                </pre>
-                {health && (
-                  <p className="mt-2 text-[11px] text-[var(--tone-emerald)]">
-                    Python {health.python_version} · Read-only SSOT: {String(health.handbook_read_only)}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+                  Python {health.python_version} · Read-only SSOT: {String(health.handbook_read_only)}
+                </StatusBanner>
+              )}
+            </div>
 
             {services.length > 0 && (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {services.map((svc) => (
                   <div
                     key={svc.id}
-                    className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-2.5"
                   >
-                    <div className="flex items-center gap-2">
-                      <Server className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span className="font-medium">{svc.name}</span>
-                      <code className="font-mono text-[10px] text-muted-foreground">:{svc.port}</code>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate font-medium text-foreground">{svc.name}</span>
+                      <code className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                        :{svc.port}
+                      </code>
                     </div>
                     <Badge
-                      variant="outline"
-                      className={
-                        svc.reachable
-                          ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] text-[10px]"
-                          : "text-[10px] text-muted-foreground"
-                      }
+                      tone={svc.reachable ? "emerald" : "neutral"}
+                      className="font-mono text-[10px] font-semibold"
                     >
                       {svc.reachable ? "UP" : "OFFLINE"}
                     </Badge>
@@ -354,16 +338,16 @@ export default function LiveBridgeModal() {
           {/* Tab 2: Allowlisted Python Labs */}
           <TabsContent value="labs" className="space-y-3 pt-2 text-xs">
             {!bridgeConnected ? (
-              <div className="rounded-lg border border-border bg-secondary/50 p-4 text-center text-muted-foreground">
-                กรุณากด <b>Connect Bridge</b> ในแท็บ Status ก่อนรัน Python Labs
-              </div>
+              <StatusBanner tone="cyan" icon={<Plug className="h-3.5 w-3.5" aria-hidden="true" />}>
+                กรุณากด <strong>Connect Bridge</strong> ในแท็บ Status ก่อนรัน Python Labs
+              </StatusBanner>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {labs.map((lab) => (
                     <div
                       key={lab.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/50 p-2.5"
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 p-3"
                     >
                       <div className="min-w-0">
                         <div className="font-semibold text-foreground">
@@ -375,7 +359,7 @@ export default function LiveBridgeModal() {
                       </div>
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         data-testid={`bridge-run-${lab.id}`}
                         disabled={runningLab !== null}
                         onClick={() => handleRunLab(lab.id)}
@@ -390,19 +374,16 @@ export default function LiveBridgeModal() {
                 {labResult && (
                   <div
                     data-testid="bridge-lab-output"
-                    className="space-y-1.5 rounded-lg border border-border bg-[var(--code-bg)] p-3"
+                    className="space-y-2 rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-3"
                   >
-                    <div className="flex items-center justify-between font-mono text-[11px]">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
                       <span className="font-bold text-foreground">Lab: {labResult.lab_id}</span>
-                      <span
-                        className={
-                          labResult.exit_code === 0
-                            ? "font-bold text-[var(--tone-emerald)]"
-                            : "font-bold text-[var(--tone-rose)]"
-                        }
+                      <Badge
+                        tone={labResult.exit_code === 0 ? "emerald" : "rose"}
+                        className="font-mono tabular-nums text-[10px] font-bold"
                       >
                         Exit {labResult.exit_code} · {labResult.duration_ms} ms
-                      </span>
+                      </Badge>
                     </div>
                     <pre className="max-h-56 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-foreground">
                       {labResult.stdout || labResult.stderr}
@@ -415,18 +396,26 @@ export default function LiveBridgeModal() {
 
           {/* Tab 3: Live vLLM V1 /metrics */}
           <TabsContent value="metrics" className="space-y-3 pt-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground">Scrape `http://127.0.0.1:8000/metrics` (vLLM V1)</span>
-              <Button type="button" size="xs" disabled={!bridgeConnected} onClick={handleFetchMetrics}>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-muted-foreground">
+                Scrape `http://127.0.0.1:8000/metrics` (vLLM V1)
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!bridgeConnected}
+                onClick={handleFetchMetrics}
+                className="w-full sm:w-auto"
+              >
                 <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 Scrape V1 /metrics
               </Button>
             </div>
-            <div className="rounded-lg border border-[var(--tone-amber-border)] bg-[var(--tone-amber-bg)] p-2 text-[11px] font-medium text-[var(--tone-amber)]">
+            <StatusBanner tone="amber" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
               SPEC Guardrail #10: ตัวเลขจาก Mock Pod (boot 8–10s, failover ~60ms) ห้ามนำไปอ้างเป็น Production GPU SLA
-            </div>
+            </StatusBanner>
             {metricsResp && (
-              <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] text-foreground">
+              <pre className="max-h-56 overflow-auto rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] text-foreground">
                 {JSON.stringify(metricsResp, null, 2)}
               </pre>
             )}
@@ -434,16 +423,17 @@ export default function LiveBridgeModal() {
 
           {/* Tab 4: Live Python vs TS VRAM Parity */}
           <TabsContent value="parity" className="space-y-3 pt-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-muted-foreground">
                 เปรียบเทียบ TypeScript Engine กับ <code>vram_calculator.py</code> ตัวจริงแบบสดๆ
               </span>
               <Button
                 type="button"
-                size="xs"
+                size="sm"
                 data-testid="bridge-run-parity"
                 disabled={!bridgeConnected || runningParity}
                 onClick={handleRunParity}
+                className="w-full sm:w-auto"
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {runningParity ? "Verifying..." : "Verify Python Parity"}
@@ -451,25 +441,31 @@ export default function LiveBridgeModal() {
             </div>
 
             {parityError && (
-              <div className="rounded-lg border border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] p-2.5 text-[11px] text-[var(--tone-rose)]">
+              <StatusBanner tone="rose" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
                 {parityError}
-              </div>
+              </StatusBanner>
             )}
 
             {parityRows && (
               <div data-testid="bridge-parity-result" className="space-y-2">
-                {parityRows.map((row) => (
-                  <div
-                    key={row.label}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] p-2.5 text-[11px] tabular-nums"
-                  >
-                    <span className="font-semibold text-foreground">{row.label}</span>
-                    <span className="font-mono font-bold text-[var(--tone-emerald)]">
-                      TS {row.tsTotalGb} GB vs Python {row.pyTotalGb} GB ·{" "}
-                      {row.diffGb === 0 && row.tsFits === row.pyFits ? "EXACT MATCH (0.00 GB diff)" : `DIFF ${row.diffGb} GB`}
-                    </span>
-                  </div>
-                ))}
+                {parityRows.map((row) => {
+                  const exactMatch = row.diffGb === 0 && row.tsFits === row.pyFits;
+                  return (
+                    <StatusBanner
+                      key={row.label}
+                      tone={exactMatch ? "emerald" : "amber"}
+                      icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-foreground">{row.label}</span>
+                        <span className="font-mono font-bold tabular-nums">
+                          TS {row.tsTotalGb} GB vs Python {row.pyTotalGb} GB ·{" "}
+                          {exactMatch ? "EXACT MATCH (0.00 GB diff)" : `DIFF ${row.diffGb} GB`}
+                        </span>
+                      </div>
+                    </StatusBanner>
+                  );
+                })}
               </div>
             )}
           </TabsContent>

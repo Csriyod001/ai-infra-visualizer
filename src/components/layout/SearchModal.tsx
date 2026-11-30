@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { loadAllChaptersForSearch } from "@/lib/chapterLoader";
 import { searchChapters } from "@/lib/markdown";
 import type { ChapterEntry } from "@/lib/ssot";
@@ -62,7 +63,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
 
   return (
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-      <DialogContent className="top-16 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="top-10 sm:top-16 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="sr-only">
           <DialogTitle>ค้นหาเนื้อหาในคู่มือ (M0–M6)</DialogTitle>
           <DialogDescription>
@@ -70,31 +71,41 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2.5 border-b border-border px-4 py-3 pr-11">
-          <Search className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <div className="flex items-center gap-2 border-b border-border px-3 py-3 pr-14 sm:px-4">
           <label htmlFor="handbook-search-input" className="sr-only">
             ค้นหาเนื้อหาในหนังสือ
           </label>
-          <input
-            id="handbook-search-input"
-            ref={inputRef}
-            data-testid="search-input"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ค้นหาเนื้อหาในบทที่ 0–6 เช่น PagedAttention, PDPA, KEDA, SiamShield..."
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-          />
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-primary"
+              aria-hidden="true"
+            />
+            <Input
+              id="handbook-search-input"
+              ref={inputRef}
+              data-testid="search-input"
+              data-no-ring
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="ค้นหาเนื้อหาในบทที่ 0–6 เช่น PagedAttention, PDPA, KEDA, SiamShield..."
+              className="pl-9"
+            />
+          </div>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-2">
+        <div className="max-h-[60vh] sm:max-h-96 overflow-y-auto p-2">
           {!chapters ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
               กำลังโหลดดัชนีค้นหาครบทั้ง 7 บท...
             </div>
           ) : !query.trim() ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              พิมพ์คำค้นเพื่อค้นหาข้ามทุกบท (M0–M6) — กด <kbd className="font-mono">Esc</kbd> เพื่อปิด
+              พิมพ์คำค้นเพื่อค้นหาข้ามทุกบท (M0–M6) — กด{" "}
+              <kbd className="rounded-[var(--radius-control)] border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                Esc
+              </kbd>{" "}
+              เพื่อปิด
             </div>
           ) : results.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
@@ -111,16 +122,15 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
                       onSelectResult(r.chapterId, r.headingId);
                       setSearchOpen(false);
                     }}
-                    className="w-full rounded-xl border border-transparent p-3 text-left transition-colors hover:border-border hover:bg-secondary"
+                    className="min-h-11 w-full cursor-pointer rounded-[var(--radius-control)] border border-transparent px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:border-border-strong hover:bg-secondary/70 focus-visible:border-ring focus-visible:outline-none"
                   >
                     <div className="flex items-center gap-2 text-xs">
-                      <Badge
-                        variant="outline"
-                        className="border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)] font-bold"
-                      >
+                      <Badge tone="cyan" className="font-mono font-bold">
                         {r.chapterCode}
                       </Badge>
-                      <span className="font-semibold text-foreground">{r.headingText}</span>
+                      <span className="min-w-0 truncate font-semibold text-foreground">
+                        {r.headingText}
+                      </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{r.snippet}</p>
                   </button>
@@ -128,6 +138,13 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
               ))}
             </ul>
           )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-border bg-secondary/40 px-4 py-2 text-[11px] text-muted-foreground">
+          <span className="font-mono tabular-nums">
+            {query.trim() ? `${results.length} matches` : "M0–M6 Full-Text Index"}
+          </span>
+          <span>Esc to close</span>
         </div>
       </DialogContent>
     </Dialog>

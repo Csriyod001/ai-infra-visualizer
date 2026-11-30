@@ -83,7 +83,7 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
         {left}
       </div>
 
-      {/* Draggable & Keyboard-Accessible Divider (Desktop only) */}
+      {/* Hairline Draggable & Keyboard-Accessible Divider (Desktop only) */}
       {rightPaneOpen && (
         <div
           role="separator"
@@ -95,10 +95,8 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
           aria-valuemax={72}
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
-          className="hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center bg-border/60 transition-colors hover:bg-primary focus-visible:bg-primary lg:flex"
-        >
-          <div className="h-8 w-0.5 rounded-full bg-muted-foreground/50" />
-        </div>
+          className="relative hidden w-px shrink-0 cursor-col-resize bg-border transition-colors duration-150 before:absolute before:inset-y-0 before:-inset-x-1.5 before:content-[''] hover:bg-primary focus-visible:bg-primary lg:flex"
+        />
       )}
 
       {/* Right Pane (Visualizer Stage) — always available on mobile when Visualizer tab is active */}

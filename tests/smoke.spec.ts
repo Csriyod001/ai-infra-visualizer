@@ -75,6 +75,7 @@ test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + 
   await page.getByTestId("m6-perfect-storm").click();
   await expect(page.getByTestId("m6-storm-telemetry")).toContainText("0 Leaks");
   await expect(page.getByTestId("m6-storm-telemetry")).toContainText("3 pods");
+  await page.getByTestId("m6-tab-dod").click();
   await page.getByTestId("m6-af_pdpa").check();
   await expect(page.getByTestId("m6-dod-verdict")).toContainText("AUTO-FAIL");
   await assertZeroOrphanedInputs();
@@ -98,7 +99,7 @@ test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + 
 
   await page.getByTestId("complete-m0").click();
   await page.reload();
-  await expect(page.locator("header")).toContainText("1/7 Done");
+  await expect(page.locator("header")).toContainText("1/7");
 
   expect(errors).toEqual([]);
 });

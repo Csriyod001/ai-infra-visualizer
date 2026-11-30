@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricCell, MetricStrip } from "@/components/ui/metric-strip";
 import { Slider } from "@/components/ui/slider";
 import { COLD_START_COMPARISON, computeProbes, computeQueueMetrics } from "@/engine/m1Queue";
 import { useHandbookStore } from "@/store/useHandbookStore";
@@ -13,6 +13,12 @@ interface Particle {
   vx: number;
   vy: number;
   state: "in" | "ok" | "shed";
+}
+
+function readCanvasTone(varName: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return val || fallback;
 }
 
 export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
@@ -63,8 +69,13 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
       const particles = particlesRef.current;
       ctx.clearRect(0, 0, w, h);
 
+      const emerald = readCanvasTone("--tone-emerald", "oklch(0.76 0.14 162)");
+      const rose = readCanvasTone("--tone-rose", "oklch(0.72 0.17 16)");
+      const amber = readCanvasTone("--tone-amber", "oklch(0.80 0.15 78)");
+      const cyan = readCanvasTone("--tone-cyan", "oklch(0.76 0.14 222)");
+
       // Gate barrier
-      ctx.strokeStyle = bounded ? "#10b981" : "#f43f5e";
+      ctx.strokeStyle = bounded ? emerald : rose;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(w * 0.48, 12);
@@ -99,7 +110,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
       }
 
       for (const p of particles) {
-        ctx.fillStyle = p.state === "ok" ? "#10b981" : p.state === "shed" ? "#f59e0b" : "#38bdf8";
+        ctx.fillStyle = p.state === "ok" ? emerald : p.state === "shed" ? amber : cyan;
         ctx.beginPath();
         ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -144,200 +155,197 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <Card className="gap-3 py-4">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
-          <div>
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
-              Bounded Semaphore Queue (HTTP 429) &amp; Little&apos;s Law
-            </CardTitle>
-            <CardDescription className="text-[11px] tabular-nums">
-              Capacity μ = C_max / 0.5s = {metrics.capacityRps} req/s · Shed 429: {metrics.shedRps} req/s
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              data-testid="m1-bounded-toggle"
-              onClick={() => setBounded((b) => !b)}
-              className={
-                bounded
-                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
-                  : "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-semibold"
-              }
-            >
-              {bounded ? "Bounded (HTTP 429)" : "Unbounded (Zombie OOM)"}
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="outline"
-              onClick={() => setRunning((r) => !r)}
-              aria-label={running ? "Pause simulation" : "Play simulation"}
-            >
-              {running ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="outline"
-              onClick={() => {
-                setRunning(false);
-                stepAndRender(true);
-              }}
-              aria-label="Step simulation"
-            >
-              <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1))}
-              aria-label="Cycle simulation speed"
-              className="font-mono text-[10px] tabular-nums"
-            >
-              {speed}×
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="outline"
-              onClick={() => {
-                setArrivalRate(50);
-                setMaxConcurrent(8);
-                setBounded(true);
-                setHfWritable(true);
-                setSpeed(1);
-                particlesRef.current = [];
-                tickRef.current = 0;
-                stepAndRender(false);
-              }}
-              aria-label="Reset simulation"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </CardHeader>
+      {/* Header + Simulation Controls */}
+      <div className="flex flex-wrap items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
+            Bounded Semaphore Queue (HTTP 429) &amp; Little&apos;s Law
+          </h3>
+          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+            Capacity μ = C_max / 0.5s = {metrics.capacityRps} req/s · Shed 429: {metrics.shedRps} req/s
+          </p>
+        </div>
 
-        <CardContent className="space-y-3 px-4 py-0">
-          <canvas
-            ref={canvasRef}
-            width={520}
-            height={110}
-            role="img"
-            aria-label={`Queue simulation canvas: arrival ${arrivalRate} req/s, capacity ${metrics.capacityRps} req/s, ${bounded ? "bounded HTTP 429 shedding" : "unbounded backlog"}`}
-            className="w-full rounded-lg border border-border bg-[var(--code-bg)]"
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={bounded ? "outline" : "destructive"}
+            data-testid="m1-bounded-toggle"
+            onClick={() => setBounded((b) => !b)}
+            className="h-9 text-xs font-semibold sm:h-8"
+          >
+            {bounded ? "Bounded (HTTP 429)" : "Unbounded (Zombie OOM)"}
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            onClick={() => setRunning((r) => !r)}
+            aria-label={running ? "Pause simulation" : "Play simulation"}
+            className="size-9 sm:size-8"
+          >
+            {running ? (
+              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            onClick={() => {
+              setRunning(false);
+              stepAndRender(true);
+            }}
+            aria-label="Step simulation"
+            className="size-9 sm:size-8"
+          >
+            <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1))}
+            aria-label="Cycle simulation speed"
+            className="h-9 px-2.5 font-mono text-xs tabular-nums sm:h-8"
+          >
+            {speed}×
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            onClick={() => {
+              setArrivalRate(50);
+              setMaxConcurrent(8);
+              setBounded(true);
+              setHfWritable(true);
+              setSpeed(1);
+              particlesRef.current = [];
+              tickRef.current = 0;
+              stepAndRender(false);
+            }}
+            aria-label="Reset simulation"
+            className="size-9 sm:size-8"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Particle Canvas */}
+      <canvas
+        ref={canvasRef}
+        width={520}
+        height={110}
+        role="img"
+        aria-label={`Queue simulation canvas: arrival ${arrivalRate} req/s, capacity ${metrics.capacityRps} req/s, ${bounded ? "bounded HTTP 429 shedding" : "unbounded backlog"}`}
+        className="w-full rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)]"
+      />
+
+      {/* Sliders */}
+      <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Arrival Rate (λ)</span>
+            <span className="font-mono font-bold tabular-nums text-foreground">{arrivalRate} req/s</span>
+          </div>
+          <Slider
+            aria-label="Arrival Rate lambda"
+            min={4}
+            max={60}
+            step={1}
+            value={[arrivalRate]}
+            onValueChange={([v]) => setArrivalRate(v)}
           />
-
-          <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Arrival Rate (λ)</span>
-                <span className="font-bold tabular-nums">{arrivalRate} req/s</span>
-              </div>
-              <Slider
-                aria-label="Arrival Rate lambda"
-                min={4}
-                max={60}
-                step={1}
-                value={[arrivalRate]}
-                onValueChange={([v]) => setArrivalRate(v)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Semaphore (C_max)</span>
-                <span className="font-bold tabular-nums">{maxConcurrent} slots</span>
-              </div>
-              <Slider
-                aria-label="Semaphore max concurrency"
-                min={2}
-                max={24}
-                step={1}
-                value={[maxConcurrent]}
-                onValueChange={([v]) => setMaxConcurrent(v)}
-              />
-            </div>
+          <div className="flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span>4 req/s</span>
+            <span>60 req/s</span>
           </div>
+        </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Accepted</div>
-              <div className="font-bold text-[var(--tone-emerald)]">{metrics.acceptedRps} req/s</div>
-            </div>
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">{bounded ? "HTTP 429 Shed" : "Zombie Backlog"}</div>
-              <div className={`font-bold ${bounded ? "text-[var(--tone-amber)]" : "text-[var(--tone-rose)]"}`}>
-                {bounded ? `${metrics.shedRps} req/s` : `+${metrics.backlogPerSec}/s`}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Est. Latency</div>
-              <div className="font-bold text-foreground">{metrics.expectedLatencyMs} ms</div>
-            </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Semaphore (C_max)</span>
+            <span className="font-mono font-bold tabular-nums text-foreground">{maxConcurrent} slots</span>
           </div>
-        </CardContent>
-      </Card>
+          <Slider
+            aria-label="Semaphore max concurrency"
+            min={2}
+            max={24}
+            step={1}
+            value={[maxConcurrent]}
+            onValueChange={([v]) => setMaxConcurrent(v)}
+          />
+          <div className="flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span>2 slots</span>
+            <span>24 slots</span>
+          </div>
+        </div>
+      </div>
 
-      {/* Probes + Cold-Start */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Card className="gap-2 py-3.5 text-xs">
-          <CardHeader className="flex flex-row items-center justify-between px-4 py-0">
-            <CardTitle className="text-xs font-bold">/healthz vs /readyz Probes</CardTitle>
+      {/* Telemetry MetricStrip */}
+      <MetricStrip className="grid-cols-1 sm:grid-cols-3">
+        <MetricCell label="Accepted" value={`${metrics.acceptedRps} req/s`} tone="emerald" />
+        <MetricCell
+          label={bounded ? "HTTP 429 Shed" : "Zombie Backlog"}
+          value={bounded ? `${metrics.shedRps} req/s` : `+${metrics.backlogPerSec}/s`}
+          tone={bounded ? "amber" : "rose"}
+        />
+        <MetricCell label="Est. Latency" value={`${metrics.expectedLatencyMs} ms`} tone="neutral" />
+      </MetricStrip>
+
+      {/* Probes + Cold-Start (Hairline-Divided) */}
+      <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 text-xs sm:grid-cols-2">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-bold text-foreground">/healthz vs /readyz Probes</h4>
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant="outline"
               data-testid="m1-hf-toggle"
               onClick={() => setHfWritable((v) => !v)}
+              className="h-9 text-xs sm:h-7"
             >
               {hfWritable ? "Unmount HF_HOME" : "Mount HF_HOME"}
             </Button>
-          </CardHeader>
-          <CardContent className="space-y-2 px-4 py-0">
-            <div className="flex flex-wrap gap-2 tabular-nums">
-              <Badge
-                variant="outline"
-                className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold"
-              >
-                /healthz: {probes.healthz}
-              </Badge>
-              <Badge
-                variant="outline"
-                data-testid="m1-readyz-badge"
-                className={
-                  probes.readyz === 200
-                    ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold"
-                    : "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-bold"
-                }
-              >
-                /readyz: {probes.readyz}
-              </Badge>
-            </div>
-            <p className="text-[11px] text-muted-foreground">{probes.reason}</p>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge tone="emerald" className="font-mono font-bold tabular-nums">
+              /healthz: {probes.healthz}
+            </Badge>
+            <Badge
+              tone={probes.readyz === 200 ? "emerald" : "rose"}
+              data-testid="m1-readyz-badge"
+              className="font-mono font-bold tabular-nums"
+            >
+              /readyz: {probes.readyz}
+            </Badge>
+          </div>
+          <p className="text-[11px] text-muted-foreground">{probes.reason}</p>
+        </div>
 
-        <Card className="gap-2 py-3.5 text-xs tabular-nums">
-          <CardHeader className="px-4 py-0">
-            <CardTitle className="text-xs font-bold">
-              Cold-Start: Baked vs Shared PVC ({COLD_START_COMPARISON.speedup}×)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5 px-4 py-0 text-[11px]">
+        <div className="space-y-2 border-t border-border pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+          <h4 className="text-xs font-bold text-foreground">
+            Cold-Start: Baked vs Shared PVC ({COLD_START_COMPARISON.speedup}×)
+          </h4>
+          <div className="space-y-1.5 font-mono text-[11px] tabular-nums">
             <div>
-              Baked 14GB Image: <b className="text-[var(--tone-rose)]">{COLD_START_COMPARISON.bakedSec}s</b>
+              Baked 14GB Image:{" "}
+              <b className="text-[var(--tone-rose)]">{COLD_START_COMPARISON.bakedSec}s</b>
             </div>
-            <div className="h-2 w-full rounded bg-rose-500/80" />
+            <div className="h-2 w-full rounded-full bg-[var(--tone-rose)]/80" />
             <div>
-              Shared HF_HOME PVC: <b className="text-[var(--tone-emerald)]">{COLD_START_COMPARISON.sharedPvcSec}s</b>
+              Shared HF_HOME PVC:{" "}
+              <b className="text-[var(--tone-emerald)]">{COLD_START_COMPARISON.sharedPvcSec}s</b>
             </div>
-            <div className="h-2 w-[6%] rounded bg-emerald-500" />
-          </CardContent>
-        </Card>
+            <div className="h-2 w-[6%] rounded-full bg-[var(--tone-emerald)]" />
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import { BookOpen, Cpu, Moon, PanelLeft, PanelRight, Plug, Search, Sun } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CHAPTER_META } from "@/lib/chapterLoader";
@@ -23,7 +22,7 @@ export function TopBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2.5 sm:px-4">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
         <Button
           type="button"
           variant="outline"
@@ -31,6 +30,7 @@ export function TopBar() {
           onClick={() => setSidebarOpen(!sidebarOpen)}
           aria-expanded={sidebarOpen}
           aria-label="Toggle chapter sidebar"
+          className="h-9 w-9 sm:h-8 sm:w-8"
         >
           <PanelLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -40,38 +40,32 @@ export function TopBar() {
           <span className="hidden truncate text-sm font-bold tracking-tight sm:inline">
             AI Infra Visualizer
           </span>
-          <Badge
-            variant="outline"
-            className="hidden border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold tabular-nums sm:inline-flex"
+          <span
+            aria-label="Completed chapters progress"
+            className="hidden border-l border-border pl-2 font-mono text-xs font-medium tabular-nums text-muted-foreground md:inline"
           >
-            SSOT {CHAPTER_META.length}/{CHAPTER_META.length}
-          </Badge>
-          <Badge
-            variant="secondary"
-            className="hidden font-medium text-muted-foreground tabular-nums md:inline-flex"
-          >
-            {completedCount}/{CHAPTER_META.length} Done
-          </Badge>
+            {completedCount}/{CHAPTER_META.length}
+          </span>
         </div>
       </div>
 
-      {/* Mobile Dual-Pane Switch */}
+      {/* Mobile Dual-Pane Switch (>= 36px touch targets) */}
       <Tabs
         value={mobileView}
         onValueChange={(v) => setMobileView(v as MobileView)}
         className="lg:hidden"
       >
-        <TabsList className="h-8">
+        <TabsList className="h-auto p-0.5">
           <TabsTrigger
             value="reader"
-            className="h-7 gap-1 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+            className="h-9 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary"
           >
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
             Reader
           </TabsTrigger>
           <TabsTrigger
             value="visualizer"
-            className="h-7 gap-1 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+            className="h-9 gap-1.5 px-2.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:border-primary"
           >
             <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
             Visualizer
@@ -87,11 +81,11 @@ export function TopBar() {
           data-testid="search-trigger"
           onClick={() => setSearchOpen(true)}
           aria-label="ค้นหาในหนังสือ"
-          className="px-2 sm:px-2.5 text-xs text-muted-foreground hover:text-foreground"
+          className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground sm:h-8"
         >
           <Search className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">ค้นหาในหนังสือ</span>
-          <kbd className="hidden rounded border border-border bg-background px-1.5 font-mono text-[10px] md:inline">
+          <kbd className="hidden rounded-[var(--radius-control)] border border-border bg-background px-1.5 font-mono text-[10px] md:inline">
             ⌘K
           </kbd>
         </Button>
@@ -104,8 +98,10 @@ export function TopBar() {
           onClick={() => setRightPaneOpen(!rightPaneOpen)}
           aria-expanded={rightPaneOpen}
           aria-label="Toggle visualizer pane"
-          className={`hidden text-xs lg:inline-flex ${
-            rightPaneOpen ? "border-[var(--tone-cyan-border)] bg-[var(--tone-cyan-bg)] text-[var(--tone-cyan)]" : ""
+          className={`hidden h-8 text-xs lg:inline-flex ${
+            rightPaneOpen
+              ? "border-[var(--tone-cyan-border)] bg-surface-active text-[var(--tone-cyan)]"
+              : ""
           }`}
         >
           <PanelRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -119,7 +115,7 @@ export function TopBar() {
           data-testid="bridge-trigger"
           onClick={() => setBridgeOpen(true)}
           aria-label="Open Local FastAPI Live Bridge"
-          className={`px-2 sm:px-2.5 text-xs ${
+          className={`h-9 px-2.5 text-xs sm:h-8 ${
             bridgeConnected
               ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)]"
               : "text-muted-foreground hover:text-foreground"
@@ -136,7 +132,7 @@ export function TopBar() {
           data-testid="theme-toggle"
           onClick={toggleTheme}
           aria-label="Toggle color theme"
-          className="px-2 sm:px-2.5 text-xs"
+          className="h-9 px-2.5 text-xs sm:h-8"
         >
           {theme === "dark" ? (
             <Moon className="h-3.5 w-3.5 text-[var(--tone-cyan)]" aria-hidden="true" />

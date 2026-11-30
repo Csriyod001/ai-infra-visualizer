@@ -1,3 +1,5 @@
+import type { SimulationSession, TraceSandboxConfig } from "@/engine/traceSchema";
+
 export const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8787";
 
 export interface BridgeHealth {
@@ -125,4 +127,82 @@ export const runPythonVramParity = (
       body: JSON.stringify(payload),
     },
     5000,
+  );
+
+export interface HandbookFileLine {
+  num: number;
+  text: string;
+}
+
+export interface BridgeHandbookFileResponse {
+  path: string;
+  language: string;
+  totalLines: number;
+  highlightStart: number | null;
+  highlightEnd: number | null;
+  lines: HandbookFileLine[];
+}
+
+export interface BridgeLiveProbePayload {
+  target_url: string;
+  metrics_url: string;
+  model?: string;
+  prompt: string;
+  api_key?: string;
+  max_tokens?: number;
+  chapter_id: string;
+}
+
+export function normalizeHandbookPath(rawPath: string): string {
+  return rawPath
+    .trim()
+    .replace(/^\.\.\/handbook\//, "")
+    .replace(/^\.\/handbook\//, "")
+    .replace(/^handbook\//, "");
+}
+
+export const runPythonTrace = (
+  baseUrl: string,
+  moduleId: string,
+  scenarioId: string,
+  config: TraceSandboxConfig = {},
+) =>
+  fetchJson<SimulationSession>(
+    `${normalizeBridgeUrl(baseUrl)}/api/trace/${encodeURIComponent(moduleId)}/${encodeURIComponent(scenarioId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ config }),
+    },
+    10000,
+  );
+
+export const fetchHandbookFile = (
+  baseUrl: string,
+  rawPath: string,
+  symbol?: string,
+  lineHint?: string,
+) => {
+  const params = new URLSearchParams({ path: normalizeHandbookPath(rawPath) });
+  if (symbol) params.set("symbol", symbol);
+  if (lineHint) params.set("line_hint", lineHint);
+  return fetchJson<BridgeHandbookFileResponse>(
+    `${normalizeBridgeUrl(baseUrl)}/api/handbook/file?${params.toString()}`,
+    {},
+    5000,
+  );
+};
+
+export const runLiveProbeRequest = (
+  baseUrl: string,
+  payload: BridgeLiveProbePayload,
+) =>
+  fetchJson<SimulationSession>(
+    `${normalizeBridgeUrl(baseUrl)}/api/live/probe-request`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    8000,
   );

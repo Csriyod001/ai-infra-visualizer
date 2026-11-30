@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -86,6 +86,49 @@ interface MarkdownRendererProps {
   suppressScrollSyncUntilRef?: React.RefObject<number>;
 }
 
+function ScrollableTable({ children }: { children: React.ReactNode }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollFades = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(maxScroll - el.scrollLeft > 2);
+  }, []);
+
+  useEffect(() => {
+    updateScrollFades();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updateScrollFades);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [children, updateScrollFades]);
+
+  return (
+    <div className="relative my-5 overflow-hidden rounded-[var(--radius-container)] border border-border bg-card">
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-card to-transparent transition-opacity duration-150 ${
+          canScrollLeft ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-card to-transparent transition-opacity duration-150 ${
+          canScrollRight ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div ref={scrollRef} onScroll={updateScrollFades} className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-sm">{children}</table>
+      </div>
+    </div>
+  );
+}
+
 export function MarkdownRenderer({
   chapterId,
   content,
@@ -164,12 +207,16 @@ export function MarkdownRenderer({
               }
               return <CodeBlock code={raw} language={lang} />;
             }
-            return <pre className="overflow-x-auto rounded-xl border border-border p-4">{children}</pre>;
+            return (
+              <pre className="overflow-x-auto rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-4">
+                {children}
+              </pre>
+            );
           },
           code({ className, children, ...props }) {
             return (
               <code
-                className={`rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary ${className ?? ""}`}
+                className={`rounded-[var(--radius-control)] bg-secondary px-1.5 py-0.5 font-mono text-[0.86em] text-primary ${className ?? ""}`}
                 {...props}
               >
                 {children}
@@ -192,11 +239,7 @@ export function MarkdownRenderer({
             return <input type={type} {...props} />;
           },
           table({ children }) {
-            return (
-              <div className="my-5 overflow-x-auto rounded-xl border border-border bg-card">
-                <table className="w-full border-collapse text-left text-sm">{children}</table>
-              </div>
-            );
+            return <ScrollableTable>{children}</ScrollableTable>;
           },
           a({ href = "", children }) {
             if (href.startsWith("http://") || href.startsWith("https://")) {
@@ -205,7 +248,7 @@ export function MarkdownRenderer({
                   href={href}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+                  className="text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-150 hover:decoration-primary"
                 >
                   {children}
                 </a>
@@ -239,7 +282,7 @@ export function MarkdownRenderer({
                       target.scrollIntoView({ behavior: "smooth", block: "start" });
                     }
                   }}
-                  className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
+                  className="text-primary underline decoration-primary/40 underline-offset-4 transition-colors duration-150 hover:decoration-primary"
                 >
                   {children}
                 </a>
@@ -248,7 +291,7 @@ export function MarkdownRenderer({
             return (
               <span
                 title={`Handbook repo path: ${href}`}
-                className="inline-flex items-center rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground"
+                className="inline-flex items-center rounded-[var(--radius-control)] border border-border bg-secondary px-1.5 py-0.5 font-mono text-xs text-foreground"
               >
                 {children}
               </span>

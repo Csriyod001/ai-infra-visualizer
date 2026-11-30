@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Flame, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricCell, MetricStrip } from "@/components/ui/metric-strip";
+import { Select } from "@/components/ui/select";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AUTO_FAIL_ITEMS,
   DOD_ITEMS,
@@ -21,6 +24,7 @@ export function M6SiamShieldSim() {
   const masteredCards = useHandbookStore((s) => s.masteredCards);
   const toggleMasteredCard = useHandbookStore((s) => s.toggleMasteredCard);
 
+  const [activeTab, setActiveTab] = useState<"storm" | "dod" | "cards">("storm");
   const [batchFlood, setBatchFlood] = useState(false);
   const [piiAttack, setPiiAttack] = useState(true);
   const [primaryBlackhole, setPrimaryBlackhole] = useState(false);
@@ -41,11 +45,13 @@ export function M6SiamShieldSim() {
   useEffect(() => {
     if (!simPreset || simPreset.chapterId !== "m6") return;
     if (simPreset.presetId === "perfect-storm") {
+      setActiveTab("storm");
       setBatchFlood(true);
       setPiiAttack(true);
       setPrimaryBlackhole(true);
       setKvSurge(true);
     } else if (simPreset.presetId === "dod-check") {
+      setActiveTab("dod");
       setAutoFails({});
     }
   }, [simPreset]);
@@ -68,192 +74,234 @@ export function M6SiamShieldSim() {
 
   return (
     <div className="space-y-4">
-      {/* 1. SiamShield Perfect Storm Mission Control */}
-      <Card className="gap-3 py-4 text-xs">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
-            SiamShield AI — Perfect Storm Mission Control
-          </CardTitle>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            data-testid="m6-perfect-storm"
-            onClick={() => {
-              setBatchFlood(true);
-              setPiiAttack(true);
-              setPrimaryBlackhole(true);
-              setKvSurge(true);
-            }}
-            className="border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-bold"
-          >
-            Trigger Perfect Storm
-          </Button>
-        </CardHeader>
+      {/* 1. Persistent Top Summary Strip */}
+      <MetricStrip data-testid="m6-storm-telemetry" className="grid-cols-2 sm:grid-cols-5">
+        <MetricCell
+          label="Realtime TTFT"
+          value={`${sim.realtimeTtftMs} ms`}
+          sublabel="< 800 ms"
+          tone="emerald"
+        />
+        <MetricCell label="PII Leaks" value={`${sim.piiLeaks} Leaks`} tone="emerald" />
+        <MetricCell
+          label="Batch 429 Shed"
+          value={`${sim.batchShed429} / ${sim.batchAccepted + sim.batchShed429}`}
+          tone="amber"
+        />
+        <MetricCell label="KEDA Replicas" value={`${sim.desiredReplicas} pods`} tone="cyan" />
+        <MetricCell
+          label="5-DoD Score"
+          value={
+            <span data-testid="m6-dod-verdict">
+              {dod.total}/100 · {dod.label}
+            </span>
+          }
+          tone={dod.passed ? "emerald" : "rose"}
+          className="col-span-2 sm:col-span-1"
+        />
+      </MetricStrip>
 
-        <CardContent className="space-y-3 px-4 py-0">
-          <div className="grid grid-cols-1 gap-2.5 text-[11px] sm:grid-cols-2">
-            <div className="flex items-center gap-2">
-              <Switch id="m6-batch-flood" size="sm" checked={batchFlood} onCheckedChange={setBatchFlood} />
-              <label htmlFor="m6-batch-flood" className="cursor-pointer">
+      {/* 2. Three Internal Sub-Tabs */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "storm" | "dod" | "cards")}
+        className="space-y-3"
+      >
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger
+            value="storm"
+            data-testid="m6-tab-storm"
+            className="min-h-10 text-xs sm:min-h-8"
+          >
+            Perfect Storm
+          </TabsTrigger>
+          <TabsTrigger
+            value="dod"
+            data-testid="m6-tab-dod"
+            className="min-h-10 text-xs sm:min-h-8"
+          >
+            5-DoD Rubric
+          </TabsTrigger>
+          <TabsTrigger
+            value="cards"
+            data-testid="m6-tab-cards"
+            className="min-h-10 text-xs sm:min-h-8"
+          >
+            29 Flashcards
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Perfect Storm Mission Control */}
+        <TabsContent value="storm" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
+              SiamShield AI — Perfect Storm Mission Control
+            </h3>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              data-testid="m6-perfect-storm"
+              onClick={() => {
+                setBatchFlood(true);
+                setPiiAttack(true);
+                setPrimaryBlackhole(true);
+                setKvSurge(true);
+              }}
+              className="h-9 text-xs font-bold sm:h-8"
+            >
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              Trigger Perfect Storm
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+              <label htmlFor="m6-batch-flood" className="cursor-pointer font-medium text-foreground">
                 Batch Flood (15 reqs)
               </label>
+              <Switch id="m6-batch-flood" checked={batchFlood} onCheckedChange={setBatchFlood} />
             </div>
-            <div className="flex items-center gap-2">
-              <Switch id="m6-pii-attack" size="sm" checked={piiAttack} onCheckedChange={setPiiAttack} />
-              <label htmlFor="m6-pii-attack" className="cursor-pointer">
+            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+              <label htmlFor="m6-pii-attack" className="cursor-pointer font-medium text-foreground">
                 PDPA PII Attack
               </label>
+              <Switch id="m6-pii-attack" checked={piiAttack} onCheckedChange={setPiiAttack} />
             </div>
-            <div className="flex items-center gap-2">
-              <Switch id="m6-primary-blackhole" size="sm" checked={primaryBlackhole} onCheckedChange={setPrimaryBlackhole} />
-              <label htmlFor="m6-primary-blackhole" className="cursor-pointer">
+            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+              <label htmlFor="m6-primary-blackhole" className="cursor-pointer font-medium text-foreground">
                 Primary Blackhole
               </label>
+              <Switch
+                id="m6-primary-blackhole"
+                checked={primaryBlackhole}
+                onCheckedChange={setPrimaryBlackhole}
+              />
             </div>
-            <div className="flex items-center gap-2">
-              <Switch id="m6-kv-surge" size="sm" checked={kvSurge} onCheckedChange={setKvSurge} />
-              <label htmlFor="m6-kv-surge" className="cursor-pointer">
+            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+              <label htmlFor="m6-kv-surge" className="cursor-pointer font-medium text-foreground">
                 KV-Cache Surge &gt;91%
               </label>
+              <Switch id="m6-kv-surge" checked={kvSurge} onCheckedChange={setKvSurge} />
             </div>
           </div>
 
-          <div data-testid="m6-storm-telemetry" className="grid grid-cols-2 gap-2 text-center text-[11px] tabular-nums sm:grid-cols-4">
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Realtime TTFT</div>
-              <div className="font-bold text-[var(--tone-emerald)]">{sim.realtimeTtftMs} ms (&lt;800)</div>
+          <div className="space-y-1 rounded-[var(--radius-control)] border border-border bg-[var(--code-bg)] p-3 font-mono text-xs leading-relaxed break-words text-muted-foreground">
+            <div>
+              Backend: <b className="text-foreground">{sim.routedBackend}</b>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">PII Leaks</div>
-              <div className="font-bold text-[var(--tone-emerald)]">{sim.piiLeaks} Leaks</div>
-            </div>
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">Batch 429 Shed</div>
-              <div className="font-bold text-[var(--tone-amber)]">
-                {sim.batchShed429} / {sim.batchAccepted + sim.batchShed429}
-              </div>
-            </div>
-            <div className="rounded-lg border border-border bg-secondary/60 p-2">
-              <div className="text-[10px] text-muted-foreground">KEDA Replicas</div>
-              <div className="font-bold text-[var(--tone-cyan)]">{sim.desiredReplicas} pods</div>
+            <div>
+              Masked: <span className="text-foreground">{sim.maskedPrompt}</span>
             </div>
           </div>
+        </TabsContent>
 
-          <div className="truncate font-mono text-[11px] text-muted-foreground">
-            Backend: <b className="text-foreground">{sim.routedBackend}</b> · Masked: {sim.maskedPrompt}
+        {/* Tab 2: 5-DoD Self-Grader */}
+        <TabsContent value="dod" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-foreground">5-DoD Capstone Rubric (Pass ≥ 85)</h3>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* 2. 5-DoD Self-Grader */}
-      <Card className="gap-2.5 py-4 text-xs">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold">5-DoD Capstone Rubric (Pass ≥ 85)</CardTitle>
-          <Badge
-            variant="outline"
-            data-testid="m6-dod-verdict"
-            className={
-              dod.passed
-                ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold tabular-nums"
-                : "border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] font-bold tabular-nums"
-            }
-          >
-            {dod.total}/100 · {dod.label}
-          </Badge>
-        </CardHeader>
-
-        <CardContent className="space-y-2.5 px-4 py-0">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             {DOD_ITEMS.map((item) => (
-              <div key={item.id} className="flex items-center justify-between gap-2 text-[11px]">
-                <label htmlFor={`m6-dod-${item.id}`} className="truncate text-muted-foreground">
-                  {item.code}: {item.title}
+              <div key={item.id} className="flex items-center justify-between gap-3 text-xs">
+                <label htmlFor={`m6-dod-${item.id}`} className="min-w-0 flex-1 text-muted-foreground">
+                  <span className="font-mono font-semibold text-foreground">{item.code}:</span>{" "}
+                  {item.title}
                 </label>
-                <select
-                  id={`m6-dod-${item.id}`}
-                  value={dodLevels[item.id] ?? "strong"}
-                  onChange={(e) => setDodLevels((s) => ({ ...s, [item.id]: e.target.value }))}
-                  className="rounded border border-border bg-secondary px-2 py-0.5 tabular-nums text-foreground"
+                <div className="w-36 shrink-0">
+                  <Select
+                    id={`m6-dod-${item.id}`}
+                    value={dodLevels[item.id] ?? "strong"}
+                    onChange={(e) => setDodLevels((s) => ({ ...s, [item.id]: e.target.value }))}
+                    className="font-mono tabular-nums"
+                  >
+                    {item.levels.map((l) => (
+                      <option key={l.key} value={l.key}>
+                        {l.key} ({l.pts})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3 text-xs">
+            <div className="inline-flex items-center gap-1.5 font-semibold text-[var(--tone-rose)]">
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              Mandatory Auto-Fail Triggers
+            </div>
+            <div className="space-y-1.5">
+              {AUTO_FAIL_ITEMS.map((af) => (
+                <div
+                  key={af.id}
+                  className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2"
                 >
-                  {item.levels.map((l) => (
-                    <option key={l.key} value={l.key}>
-                      {l.key} ({l.pts})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
+                  <label htmlFor={`m6-switch-${af.id}`} className="cursor-pointer text-foreground">
+                    {af.label}
+                  </label>
+                  <Switch
+                    id={`m6-switch-${af.id}`}
+                    data-testid={`m6-${af.id}`}
+                    checked={!!autoFails[af.id]}
+                    onCheckedChange={(checked) => setAutoFails((s) => ({ ...s, [af.id]: checked }))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* Tab 3: 29 Interview Defense Flashcards */}
+        <TabsContent value="cards" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 data-testid="m6-cards-header" className="text-xs font-bold text-foreground">
+                Interview Defense ({card.module} · {safeIdx + 1}/{filteredCards.length})
+              </h3>
+              <Badge
+                tone="emerald"
+                data-testid="m6-mastered-count"
+                className="font-mono text-[10px] font-bold tabular-nums"
+              >
+                {masteredCount}/{INTERVIEW_CARDS.length} Mastered
+              </Badge>
+            </div>
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setShowAns(false);
+                  setCardIdx((i) => (i - 1 + filteredCards.length) % filteredCards.length);
+                }}
+                className="h-9 text-xs sm:h-8"
+              >
+                Prev
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setShowAns(false);
+                  setCardIdx((i) => (i + 1) % filteredCards.length);
+                }}
+                className="h-9 text-xs sm:h-8"
+              >
+                Next
+              </Button>
+            </div>
           </div>
 
-          <div className="space-y-1.5 border-t border-border pt-2.5 text-[11px]">
-            <div className="font-semibold text-[var(--tone-rose)]">Mandatory Auto-Fail Triggers:</div>
-            {AUTO_FAIL_ITEMS.map((af) => (
-              <div key={af.id} className="flex items-center gap-2">
-                <Switch
-                  id={`m6-switch-${af.id}`}
-                  size="sm"
-                  data-testid={`m6-${af.id}`}
-                  checked={!!autoFails[af.id]}
-                  onCheckedChange={(checked) => setAutoFails((s) => ({ ...s, [af.id]: checked }))}
-                />
-                <label htmlFor={`m6-switch-${af.id}`} className="cursor-pointer">
-                  {af.label}
-                </label>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 3. 29 Interview Defense Flashcards */}
-      <Card className="gap-2.5 py-4 text-xs">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
-          <div className="flex items-center gap-2">
-            <CardTitle data-testid="m6-cards-header" className="text-xs font-bold">
-              Interview Defense ({card.module} · {safeIdx + 1}/{filteredCards.length})
-            </CardTitle>
-            <Badge
-              variant="outline"
-              data-testid="m6-mastered-count"
-              className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] text-[10px] font-bold tabular-nums"
-            >
-              {masteredCount}/{INTERVIEW_CARDS.length} Mastered
-            </Badge>
-          </div>
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                setShowAns(false);
-                setCardIdx((i) => (i - 1 + filteredCards.length) % filteredCards.length);
-              }}
-            >
-              Prev
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                setShowAns(false);
-                setCardIdx((i) => (i + 1) % filteredCards.length);
-              }}
-            >
-              Next
-            </Button>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-2.5 px-4 py-0">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {MODULE_FILTERS.map((mod) => (
               <Button
                 key={mod}
                 type="button"
-                size="xs"
+                size="sm"
                 variant={moduleFilter === mod ? "default" : "outline"}
                 data-testid={`m6-filter-${mod.toLowerCase()}`}
                 onClick={() => {
@@ -261,50 +309,51 @@ export function M6SiamShieldSim() {
                   setCardIdx(0);
                   setShowAns(false);
                 }}
-                className="h-6 px-2 text-[10px]"
+                className="h-9 px-2.5 text-xs sm:h-7"
               >
                 {mod === "ALL" ? `All (${INTERVIEW_CARDS.length})` : mod}
               </Button>
             ))}
           </div>
 
-          <p className="font-semibold text-foreground">{card.q}</p>
+          <div className="space-y-3 rounded-[var(--radius-container)] border border-border bg-secondary/30 p-3.5 text-xs">
+            <p className="font-semibold leading-relaxed text-foreground">{card.q}</p>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              onClick={() => setShowAns((s) => !s)}
-              className="h-auto p-0 text-[11px] font-semibold"
-            >
-              {showAns ? "ซ่อนเฉลย" : "เปิดดูเฉลย Strong Mid-Level"}
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAns((s) => !s)}
+                className="h-9 text-xs font-semibold sm:h-8"
+              >
+                {showAns ? "ซ่อนเฉลย" : "เปิดดูเฉลย Strong Mid-Level"}
+              </Button>
 
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              data-testid="m6-toggle-mastered"
-              onClick={() => toggleMasteredCard(card.id)}
-              className={
-                isCardMastered
-                  ? "border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-semibold"
-                  : ""
-              }
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              {isCardMastered ? "Mastered" : "Mark Mastered"}
-            </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={isCardMastered ? "secondary" : "outline"}
+                data-testid="m6-toggle-mastered"
+                onClick={() => toggleMasteredCard(card.id)}
+                className="h-9 text-xs sm:h-8"
+              >
+                <CheckCircle2
+                  className={`h-3.5 w-3.5 ${isCardMastered ? "text-[var(--tone-emerald)]" : ""}`}
+                  aria-hidden="true"
+                />
+                {isCardMastered ? "Mastered" : "Mark Mastered"}
+              </Button>
+            </div>
+
+            {showAns && (
+              <StatusBanner tone="emerald" className="font-medium">
+                {card.a}
+              </StatusBanner>
+            )}
           </div>
-
-          {showAns && (
-            <p className="rounded-lg border border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] p-2.5 text-[11px] font-medium text-[var(--tone-emerald)]">
-              {card.a}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

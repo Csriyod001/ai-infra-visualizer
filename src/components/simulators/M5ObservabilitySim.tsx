@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricCell, MetricStrip } from "@/components/ui/metric-strip";
 import { Slider } from "@/components/ui/slider";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   INC_2026_1111_TIMELINE,
@@ -47,155 +48,148 @@ export function M5ObservabilitySim() {
   const frame = INC_2026_1111_TIMELINE[frameIdx];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 text-xs">
       {/* 1. DCGM SM_ACTIVE vs DRAM_ACTIVE */}
-      <Card className="gap-2.5 py-4 text-xs">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold text-[var(--tone-cyan)]">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-[var(--tone-cyan)]">
             1. DCGM Profiling: GPU_UTIL Trap vs SM/DRAM
-          </CardTitle>
+          </h3>
           <Tabs value={dcgmMode} onValueChange={(v) => setDcgmMode(v as "decode" | "prefill")}>
-            <TabsList className="h-7">
-              <TabsTrigger
-                value="decode"
-                className="h-6 px-2 text-[11px] font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
+            <TabsList>
+              <TabsTrigger value="decode" className="min-h-9 px-2.5 text-xs sm:min-h-7">
                 Decode (Batch=1)
               </TabsTrigger>
-              <TabsTrigger
-                value="prefill"
-                className="h-6 px-2 text-[11px] font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
+              <TabsTrigger value="prefill" className="min-h-9 px-2.5 text-xs sm:min-h-7">
                 Prefill (Chunk 2048)
               </TabsTrigger>
             </TabsList>
           </Tabs>
-        </CardHeader>
-        <CardContent className="grid grid-cols-3 gap-2 px-4 py-0 text-center tabular-nums">
-          <div className="rounded-lg border border-border bg-secondary/60 p-2">
-            <div className="text-[10px] text-muted-foreground">GPU_UTIL (หลอกตา)</div>
-            <div className="font-bold text-[var(--tone-amber)]">{dcgmMode === "decode" ? "98%" : "99%"}</div>
-          </div>
-          <div className="rounded-lg border border-border bg-secondary/60 p-2">
-            <div className="text-[10px] text-muted-foreground">SM_ACTIVE</div>
-            <div className="font-bold text-[var(--tone-cyan)]">{dcgmMode === "decode" ? "0.18" : "0.86"}</div>
-          </div>
-          <div className="rounded-lg border border-border bg-secondary/60 p-2">
-            <div className="text-[10px] text-muted-foreground">DRAM_ACTIVE</div>
-            <div className="font-bold text-[var(--tone-emerald)]">{dcgmMode === "decode" ? "0.91 (BW-bound)" : "0.42"}</div>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+
+        <MetricStrip className="grid-cols-1 sm:grid-cols-3">
+          <MetricCell
+            label="GPU_UTIL (หลอกตา)"
+            value={dcgmMode === "decode" ? "98%" : "99%"}
+            tone="amber"
+          />
+          <MetricCell
+            label="SM_ACTIVE"
+            value={dcgmMode === "decode" ? "0.18" : "0.86"}
+            tone="cyan"
+          />
+          <MetricCell
+            label="DRAM_ACTIVE"
+            value={dcgmMode === "decode" ? "0.91 (BW-bound)" : "0.42"}
+            tone="emerald"
+          />
+        </MetricStrip>
+      </div>
 
       {/* 2. KEDA Dual-Trigger */}
-      <Card className="gap-2.5 py-4 text-xs">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold">
-            2. Dual-Trigger KEDA ScaledObject (Burn Rate: {burnRate}×)
-          </CardTitle>
+      <div className="space-y-3 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-foreground">
+            2. Dual-Trigger KEDA ScaledObject{" "}
+            <span className="font-mono tabular-nums text-muted-foreground">
+              (Burn Rate: {burnRate}×)
+            </span>
+          </h3>
           <Badge
-            variant="outline"
+            tone="emerald"
             data-testid="m5-keda-replicas"
-            className="border-[var(--tone-emerald-border)] bg-[var(--tone-emerald-bg)] text-[var(--tone-emerald)] font-bold tabular-nums"
+            className="font-mono font-bold tabular-nums"
           >
             Desired: {keda.desired} replicas
           </Badge>
-        </CardHeader>
-        <CardContent className="space-y-3 px-4 py-0">
-          <div className="grid grid-cols-1 gap-3 text-[11px] sm:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Waiting Queue (t1={keda.t1})</span>
-                <span className="font-bold tabular-nums">{waitingQueue}</span>
-              </div>
-              <Slider
-                data-testid="m5-waiting-slider"
-                aria-label="Waiting queue depth"
-                min={0}
-                max={25}
-                step={1}
-                value={[waitingQueue]}
-                onValueChange={([v]) => setWaitingQueue(v)}
-              />
-            </div>
+        </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">KV Usage (t2={keda.t2})</span>
-                <span className="font-bold tabular-nums">{kvUsagePct}%</span>
-              </div>
-              <Slider
-                aria-label="KV cache usage percentage"
-                min={10}
-                max={100}
-                step={1}
-                value={[kvUsagePct]}
-                onValueChange={([v]) => setKvUsagePct(v)}
-              />
+        <div className="grid grid-cols-1 gap-3 text-[11px] sm:grid-cols-2">
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Waiting Queue (t1={keda.t1})</span>
+              <span className="font-mono font-bold tabular-nums text-foreground">{waitingQueue}</span>
+            </div>
+            <Slider
+              data-testid="m5-waiting-slider"
+              aria-label="Waiting queue depth"
+              min={0}
+              max={25}
+              step={1}
+              value={[waitingQueue]}
+              onValueChange={([v]) => setWaitingQueue(v)}
+            />
+            <div className="flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+              <span>0</span>
+              <span>25</span>
             </div>
           </div>
 
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">KV Usage (t2={keda.t2})</span>
+              <span className="font-mono font-bold tabular-nums text-foreground">{kvUsagePct}%</span>
+            </div>
+            <Slider
+              aria-label="KV cache usage percentage"
+              min={10}
+              max={100}
+              step={1}
+              value={[kvUsagePct]}
+              onValueChange={([v]) => setKvUsagePct(v)}
+            />
+            <div className="flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+              <span>10%</span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+
+        {alerts.length === 0 ? (
+          <StatusBanner tone="emerald" className="text-[11px] font-medium">
+            Alerts: NONE (Within 99.9% SLO)
+          </StatusBanner>
+        ) : (
           <div className="flex flex-wrap gap-1.5">
-            {alerts.length === 0 ? (
-              <span className="text-[11px] font-medium text-[var(--tone-emerald)]">
-                Alerts: NONE (Within 99.9% SLO)
-              </span>
-            ) : (
-              alerts.map((a) => (
-                <Badge
-                  key={a}
-                  variant="outline"
-                  className="border-[var(--tone-rose-border)] bg-[var(--tone-rose-bg)] text-[var(--tone-rose)] text-[10px] font-semibold"
-                >
-                  {a}
-                </Badge>
-              ))
-            )}
+            {alerts.map((a) => (
+              <Badge key={a} tone="rose" className="font-mono text-[10px] font-semibold">
+                {a}
+              </Badge>
+            ))}
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
       {/* 3. INC-2026-1111 Chaos Timeline Scrubber */}
-      <Card className="gap-2.5 py-4 text-xs">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
-          <CardTitle className="text-xs font-bold">3. INC-2026-1111 Chaos Timeline Scrubber</CardTitle>
-          <span className="font-mono text-[11px] font-semibold text-[var(--tone-cyan)]">
+      <div className="space-y-2.5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-foreground">3. INC-2026-1111 Chaos Timeline Scrubber</h3>
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--tone-cyan)]">
             {frame.time} · {frame.label}
           </span>
-        </CardHeader>
-        <CardContent className="space-y-2.5 px-4 py-0">
-          <Slider
-            data-testid="m5-timeline-slider"
-            aria-label="INC-2026-1111 incident timeline scrubber"
-            min={0}
-            max={INC_2026_1111_TIMELINE.length - 1}
-            step={1}
-            value={[frameIdx]}
-            onValueChange={([v]) => setFrameIdx(v)}
-          />
-          <div className="grid grid-cols-2 gap-2 text-center text-[11px] tabular-nums sm:grid-cols-3">
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              Pods: <b>{frame.replicas}</b>
-            </div>
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              Queue: <b>{frame.waitingQueue}</b>
-            </div>
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              APC Hit: <b>{frame.apcHitPct}%</b>
-            </div>
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              KV: <b>{Math.round(frame.kvCacheUsage * 100)}%</b>
-            </div>
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              TTFT: <b>{frame.ttftP95Ms}ms</b>
-            </div>
-            <div className="rounded-md border border-border bg-secondary/60 p-1.5">
-              Preempts: <b>{frame.preemptions}</b>
-            </div>
-          </div>
-          <p className="text-[11px] text-muted-foreground">{frame.summary}</p>
-        </CardContent>
-      </Card>
+        </div>
+
+        <Slider
+          data-testid="m5-timeline-slider"
+          aria-label="INC-2026-1111 incident timeline scrubber"
+          min={0}
+          max={INC_2026_1111_TIMELINE.length - 1}
+          step={1}
+          value={[frameIdx]}
+          onValueChange={([v]) => setFrameIdx(v)}
+        />
+
+        <MetricStrip className="grid-cols-2 sm:grid-cols-3">
+          <MetricCell label="Pods" value={frame.replicas} tone="neutral" />
+          <MetricCell label="Queue" value={frame.waitingQueue} tone="neutral" />
+          <MetricCell label="APC Hit" value={`${frame.apcHitPct}%`} tone="emerald" />
+          <MetricCell label="KV Usage" value={`${Math.round(frame.kvCacheUsage * 100)}%`} tone="amber" />
+          <MetricCell label="TTFT" value={`${frame.ttftP95Ms}ms`} tone="rose" />
+          <MetricCell label="Preempts" value={frame.preemptions} tone="rose" />
+        </MetricStrip>
+
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{frame.summary}</p>
+      </div>
     </div>
   );
 }
