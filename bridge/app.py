@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import ipaddress
+import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -70,6 +73,13 @@ ALLOWED_LABS: Dict[str, Dict[str, Any]] = {
             str(HANDBOOK_DIR / "labs/m6-capstone-siamshield/src/siamshield_simulator.py"),
         ],
     },
+    "m7-verify": {
+        "module": "M7",
+        "title": "M7 Kueue, DRA & Slurm Static Verification",
+        "command_preview": "VERIFY_MODE=static bash labs/m7-cluster-training/verify_m7.sh",
+        "argv": ["bash", str(HANDBOOK_DIR / "labs/m7-cluster-training/verify_m7.sh")],
+        "env": {"VERIFY_MODE": "static"},
+    },
 }
 
 _METRIC_LINE_RE = re.compile(
@@ -101,6 +111,10 @@ def parse_vllm_v1_metrics(raw: str) -> Dict[str, float]:
     return {**wanted, "prefix_cache_hit_ratio": hit_ratio}
 
 
+MAX_PROXY_RESPONSE_BYTES = 512 * 1024
+BRIDGE_SELF_PORT = 8787
+
+
 def validate_local_metrics_url(url: str) -> str:
     """SSRF Guard: only allow scraping/probing loopback (127.0.0.1 / localhost) HTTP endpoints."""
     parsed = urlparse(url)
@@ -114,6 +128,25 @@ def validate_local_metrics_url(url: str) -> str:
             status_code=400,
             detail="Only loopback URLs (http://127.0.0.1:* or http://localhost:*) without credentials are permitted.",
         )
+    if parsed.port == BRIDGE_SELF_PORT:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Self-referential bridge port :{BRIDGE_SELF_PORT} is not permitted.",
+        )
+    try:
+        target_port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        infos = socket.getaddrinfo(parsed.hostname, target_port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to resolve loopback host: {exc}") from exc
+    if not infos:
+        raise HTTPException(status_code=400, detail="Loopback host resolved to zero addresses.")
+    for info in infos:
+        ip_str = info[4][0]
+        try:
+            if not ipaddress.ip_address(ip_str).is_loopback:
+                raise HTTPException(status_code=400, detail="Resolved address is not loopback.")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid resolved IP address.") from exc
     return url
 
 
@@ -185,10 +218,11 @@ class VramParityRequest(BaseModel):
     kv_precision: str = "fp16"
     seq_len: int = Field(default=8192, ge=128, le=131072)
     concurrent_seqs: int = Field(default=32, ge=1, le=512)
-    gpu_vram_gb: float = Field(default=24.0, gt=0)
+    gpu_vram_gib: float = Field(default=22.50, gt=0)
     gpu_memory_utilization: float = Field(default=1.0, gt=0, le=1.0)
     num_replicas: int = Field(default=1, ge=1, le=8)
     enforce_eager: bool = False
+    runtime_overhead_gib: Optional[float] = Field(default=None, ge=0)
 
 
 class TraceRunRequest(BaseModel):
@@ -256,6 +290,8 @@ async def get_vllm_metrics(
         async with httpx.AsyncClient(timeout=2.0, follow_redirects=False) as client:
             resp = await client.get(safe_url)
             resp.raise_for_status()
+            if len(resp.content) > MAX_PROXY_RESPONSE_BYTES:
+                raise ValueError(f"Metrics response exceeded {MAX_PROXY_RESPONSE_BYTES} bytes cap")
             parsed = parse_vllm_v1_metrics(resp.text)
             return {
                 "reachable": True,
@@ -299,10 +335,12 @@ def run_lab(lab_id: str) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="Handbook SSOT directory not found")
 
     t0 = time.perf_counter()
+    env = {**os.environ, **entry.get("env", {})}
     try:
         proc = subprocess.run(
             entry["argv"],
             cwd=str(HANDBOOK_DIR),
+            env=env,
             capture_output=True,
             text=True,
             timeout=15,
@@ -334,23 +372,27 @@ def parity_vram(req: VramParityRequest) -> Dict[str, Any]:
             kv_precision=req.kv_precision,
             seq_len=req.seq_len,
             concurrent_seqs=req.concurrent_seqs,
-            gpu_vram_gb=req.gpu_vram_gb,
+            gpu_vram_gib=req.gpu_vram_gib,
             gpu_memory_utilization=req.gpu_memory_utilization,
             num_replicas=req.num_replicas,
             enforce_eager=req.enforce_eager,
+            runtime_overhead_gib=req.runtime_overhead_gib,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "model_id": res.model_id,
-        "weights_gb": res.weights_gb,
+        "weights_gib": res.weights_gib,
         "kv_cache_bytes_per_token": res.kv_cache_bytes_per_token,
-        "kv_cache_gb": res.kv_cache_gb,
-        "overhead_gb": res.overhead_gb,
-        "total_vram_gb": res.total_vram_gb,
+        "kv_cache_gib": res.kv_cache_gib,
+        "overhead_gib": res.overhead_gib,
         "total_vram_gib": res.total_vram_gib,
+        "total_vram_gb": res.total_vram_gb,
+        "available_kv_pool_gib": res.available_kv_pool_gib,
+        "max_kv_tokens_on_gpu": res.max_kv_tokens_on_gpu,
         "fits_gpu": res.fits_gpu,
         "max_concurrent_seqs_on_gpu": res.max_concurrent_seqs_on_gpu,
+        "max_concurrent_per_replica": res.max_concurrent_per_replica,
         "source": "handbook/labs/m2-k8s-gpu/vram_calculator.py",
     }
 
@@ -381,7 +423,16 @@ def get_handbook_file(
     raw_lines = resolved.read_text(encoding="utf-8", errors="replace").splitlines()
     start, end = _find_highlight_range(raw_lines, symbol, line_hint)
     suffix = resolved.suffix.lower().lstrip(".")
-    lang_map = {"py": "python", "ts": "typescript", "yaml": "yaml", "yml": "yaml", "sh": "bash", "md": "markdown"}
+    lang_map = {
+        "py": "python",
+        "ts": "typescript",
+        "yaml": "yaml",
+        "yml": "yaml",
+        "sh": "bash",
+        "sbatch": "bash",
+        "conf": "ini",
+        "md": "markdown",
+    }
     return {
         "path": path,
         "language": lang_map.get(suffix, suffix or "text"),
@@ -394,10 +445,14 @@ def get_handbook_file(
 
 def _chapter_live_nodes(chapter_id: str) -> Tuple[str, str, str]:
     mapping = {
+        "m0": ("host", "kind", "cache"),
         "m1": ("client", "app", "sem"),
+        "m2": ("ready", "gpu", "live"),
+        "m3": ("api", "core", "paged"),
         "m4": ("gw", "p1", "epp"),
         "m5": ("prom", "vllm", "graf"),
         "m6": ("gw", "pool", "rt"),
+        "m7": ("kueue", "nodes", "dra"),
     }
     return mapping.get(chapter_id, ("gw", "p1", "epp"))
 
@@ -441,10 +496,13 @@ async def live_probe_request(req: LiveProbeRequest) -> Dict[str, Any]:
                 for k, v in resp.headers.items()
                 if k.lower().startswith("x-") or k.lower() in ("content-type", "retry-after")
             }
-            try:
-                probe_response_preview = resp.json()
-            except Exception:
-                probe_response_preview = resp.text[:400]
+            if len(resp.content) > MAX_PROXY_RESPONSE_BYTES:
+                probe_response_preview = resp.text[:400] + " ...[truncated >512KB]"
+            else:
+                try:
+                    probe_response_preview = resp.json()
+                except Exception:
+                    probe_response_preview = resp.text[:400]
         except Exception as exc:
             probe_error = str(exc)
         elapsed_ms = round((time.perf_counter() - t_start) * 1000.0, 1)

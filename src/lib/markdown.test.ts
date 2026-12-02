@@ -21,7 +21,9 @@ describe("markdown indexer (fence-aware ToC & search)", () => {
     expect(headings.map((h) => h.text)).toEqual(["1. Real Section", "1.1 Real Sub-section"]);
   });
 
-  it("extracts clean H2/H3 headings across all 7 SSOT chapters", () => {
+  it("extracts clean H2/H3 headings across all 8 SSOT chapters", () => {
+    expect(CHAPTER_REGISTRY).toHaveLength(8);
+    expect(CHAPTER_REGISTRY.some((c) => c.id === "m7")).toBe(true);
     for (const ch of CHAPTER_REGISTRY) {
       const headings = extractHeadings(ch.content);
       expect(headings.length).toBeGreaterThan(3);
@@ -30,12 +32,16 @@ describe("markdown indexer (fence-aware ToC & search)", () => {
     }
   });
 
-  it("searches across chapters for PagedAttention and SiamShield", () => {
+  it("searches across chapters for PagedAttention, SiamShield, and M7 Kueue/DRA/Slurm", () => {
     const paged = searchChapters(CHAPTER_REGISTRY, "PagedAttention");
     expect(paged.some((r) => r.chapterId === "m3")).toBe(true);
 
     const siam = searchChapters(CHAPTER_REGISTRY, "SiamShield");
     expect(siam.some((r) => r.chapterId === "m6")).toBe(true);
+
+    expect(searchChapters(CHAPTER_REGISTRY, "Kueue").some((r) => r.chapterId === "m7")).toBe(true);
+    expect(searchChapters(CHAPTER_REGISTRY, "ResourceClaimTemplate").some((r) => r.chapterId === "m7")).toBe(true);
+    expect(searchChapters(CHAPTER_REGISTRY, "Slurm").some((r) => r.chapterId === "m7")).toBe(true);
   });
 
   it("returns empty results for blank or unmatched search queries", () => {
@@ -102,7 +108,7 @@ describe("markdown indexer (fence-aware ToC & search)", () => {
     expect(normalized).toContain("\\text{Decompression \\& OverlayFS Write}");
     expect(normalized).toContain("echo '$\\$5.62' # code block stays untouched");
 
-    // Verify zero KaTeX parse errors across ALL 7 SSOT chapters after preprocessing
+    // Verify zero KaTeX parse errors across ALL 8 SSOT chapters after preprocessing
     for (const ch of CHAPTER_REGISTRY) {
       const clean = preprocessHandbookMath(ch.content);
       const lines = clean.split(/\r?\n/);
@@ -154,7 +160,7 @@ describe("markdown indexer (fence-aware ToC & search)", () => {
     expect(out).toContain("Unclosed $50 currency stays intact.");
   });
 
-  it("resolves every in-document #anchor link across M0-M6 via exact ID or slugifyHeading fallback", () => {
+  it("resolves every in-document #anchor link across M0-M7 via exact ID or slugifyHeading fallback and has 0 literal <br> in M7", () => {
     const anchorRe = /\]\(#([^)]+)\)/g;
     for (const ch of CHAPTER_REGISTRY) {
       const headingIds = new Set(extractHeadings(ch.content).map((h) => h.id));
@@ -169,5 +175,7 @@ describe("markdown indexer (fence-aware ToC & search)", () => {
         expect(resolved, `Broken anchor #${rawId} in ${ch.id}`).toBe(true);
       }
     }
+    const ch7 = CHAPTER_REGISTRY.find((c) => c.id === "m7")!;
+    expect(/<br\s*\/?>/i.test(ch7.content)).toBe(false);
   });
 });

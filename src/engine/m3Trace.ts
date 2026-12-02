@@ -7,7 +7,7 @@ import type {
 } from "./traceSchema";
 
 const GUARDRAIL_10_M3 =
-  "SPEC Guardrail #10 & #12: ตัวเลข $/1M & KV Pool คำนวณจาก L4 24GB Benchmark — Quantization (AWQ/FP8) ต้องผ่าน Thai/JSON eval gate ก่อนขึ้น Prod";
+  "SPEC Guardrail #10 & #12: ตัวเลข $/1M & KV Pool คำนวณจาก L4 22.50 GiB ECC-usable (24.00 GiB raw) Benchmark — Quantization (AWQ/FP8) ต้องผ่าน Thai/JSON eval gate ก่อนขึ้น Prod";
 
 // Pure synchronous FIPS 180-4 SHA-256 for deterministic Prefix Block Hash visualization
 const K256 = new Uint32Array([
@@ -136,25 +136,25 @@ export const M3_SCENARIOS: TraceScenarioMeta[] = [
     id: "m3-config-a-recompute",
     chapterId: "m3",
     label: "2. Config A: BF16 (--no-enable-prefix-caching → RECOMPUTE)",
-    description: "KV Pool 3.36 GB + ปิด APC → Preemption แบบ RECOMPUTE (vLLM V1 ยกเลิก SWAP แล้ว), Break-even 93.7%",
+    description: "KV Pool 3.135 GiB (58.7k tok) + ปิด APC → RECOMPUTE (decode floor 50.8 ms), Break-even 174.9%",
   },
   {
     id: "m3-config-b-apc",
     chapterId: "m3",
     label: "3. Config B: BF16 + APC Enabled",
-    description: "เปิด Automatic Prefix Caching ลดการเก็บ Prefix ซ้ำ แต่ KV Pool BF16 ยังจำกัดที่ 3.36 GB",
+    description: "เปิด Automatic Prefix Caching ลดการเก็บ Prefix ซ้ำ แต่ KV Pool BF16 ยังจำกัดที่ 3.135 GiB",
   },
   {
     id: "m3-config-c-awq",
     chapterId: "m3",
     label: "4. Config C: AWQ + util 0.92 + Chunked Prefill 2048",
-    description: "ขยาย KV Pool เป็น 16.00 GB (4.76×), Break-even 27.1%, ต้นทุน $0.33/1M @ 50% util",
+    description: "ขยาย KV Pool เป็น 13.82 GiB (4.41×), Break-even 27.1%, ต้นทุน $0.33/1M (-45.7% @ 50%)",
   },
   {
     id: "m3-config-d-fp8",
     chapterId: "m3",
     label: "5. Config D: FP8 Weights + FP8 KV-Cache",
-    description: "FP8 28,672 B/tok KV-Cache → 12.80 GB KV Pool (~478k tokens) สำหรับโมเดลที่รองรับ FP8",
+    description: "FP8 28 KiB/tok → 10.93 GiB KV Pool (~409k tok), TTFT 680ms, ITL 29.2ms, 1,040 tok/s (3.3% KV)",
   },
 ];
 
@@ -168,10 +168,10 @@ export function buildM3TraceSession(
     case "m3-config-a-recompute": {
       const enableApc = sandbox?.enableApc ?? false;
       const kv = computeKvPool({
-        vramGb: 24,
+        vramGib: 22.5,
         gpuUtil: 0.85,
-        weightsGb: 15.24,
-        overheadGb: 1.8,
+        weightsGib: 14.19,
+        overheadGib: 1.8,
         kvBytesPerToken: 57344,
       });
       const pa = simulatePagedAttention({
@@ -183,7 +183,7 @@ export function buildM3TraceSession(
       });
       const econ = computeUnitEconomics({
         gpuHourlyUsd: 0.85,
-        peakTps: 420,
+        peakTps: 225,
         utilizationPct: 50,
         apiPricePer1M: 0.6,
       });
@@ -193,7 +193,7 @@ export function buildM3TraceSession(
         chapterId: "m3",
         scenarioId,
         scenarioTitle: "Config A: BF16 (--no-enable-prefix-caching) → RECOMPUTE",
-        scenarioSubtitle: "KV Pool 3.36 GB ไม่พอรับ Burst → vLLM V1 ทำ RECOMPUTE (ไม่มี SWAP)",
+        scenarioSubtitle: "KV Pool 3.135 GiB ไม่พอรับ Burst → vLLM V1 ทำ RECOMPUTE (ไม่มี SWAP)",
         modeNote: GUARDRAIL_10_M3,
         events: [
           {
@@ -207,21 +207,27 @@ export function buildM3TraceSession(
             status: "ok",
             pdu: {
               protocol: "vLLM V1 Multiprocessing",
-              before: { precision: "BF16", weightsGb: 15.24, gpuUtil: 0.85 },
-              after: { kvPoolGb: kv.kvPoolGb, kvTokens: kv.kvTokens, enableApc },
-              changedKeys: ["kvPoolGb", "enableApc"],
+              before: { precision: "BF16", weightsGib: 14.19, gpuUtil: 0.85, decodeFloorMs: 50.8 },
+              after: {
+                kvPoolGib: kv.kvPoolGib,
+                kvTokens: kv.kvTokens,
+                enableApc,
+                c1ItlMs: 55.5,
+                c1SlaPass: false,
+              },
+              changedKeys: ["kvPoolGib", "enableApc", "c1ItlMs", "c1SlaPass"],
             },
             graphPatch: {
               nodeMetrics: {
                 api: { health: "healthy", badgeText: `${activeSeqs} SEQS` },
-                core: { health: "degraded", badgeText: `KV POOL ${kv.kvPoolGb} GB` },
+                core: { health: "degraded", badgeText: `KV POOL ${kv.kvPoolGib} GiB` },
               },
             },
             codeRef: {
               file: "../handbook/chapters/03-vllm-serving-optimization.md",
               symbol: "config-a",
             },
-            narrationTh: `Config A (BF16, util 0.85) เหลือ KV Pool เพียง ${kv.kvPoolGb} GB (~${Math.round(kv.kvTokens / 1000)}k tokens) และปิด APC (${String(enableApc)})`,
+            narrationTh: `Config A (BF16 14.19 GiB, util 0.85) เหลือ KV Pool เพียง ${kv.kvPoolGib} GiB (~${kv.kvTokens.toLocaleString("en-US")} tokens, decode floor 50.8 ms/tok) — แม้ C=1 ก็ได้ ITL 55.5 ms FAIL (> 30 ms SLO) และปิด APC (${String(enableApc)})`,
           },
           {
             step: 1,
@@ -268,7 +274,7 @@ export function buildM3TraceSession(
             status: "failover",
             pdu: {
               protocol: "Unit Economics",
-              before: { peakTps: 420, gpuHourlyUsd: 0.85 },
+              before: { peakTps: 225, gpuHourlyUsd: 0.85 },
               after: {
                 breakEvenPct: econ.breakEvenPct,
                 costPer1M: econ.costPer1M,
@@ -282,10 +288,10 @@ export function buildM3TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m3-vllm/README.md",
+              file: "../handbook/labs/m3-vllm/run_benchmark_suite.sh",
               symbol: "computeUnitEconomics",
             },
-            narrationTh: `ต้นทุน BF16 อยู่ที่ $${econ.costPer1M}/1M tokens (ที่ 50% util) และต้องใช้ GPU ถึง ${econ.breakEvenPct}% จึงจะคุ้มทุนเทียบ API $0.60/1M`,
+            narrationTh: `ต้นทุน BF16 C=16 (225 tok/s) อยู่ที่ $${econ.costPer1M}/1M tokens (ที่ 50% util) และต้องใช้ GPU ถึง ${econ.breakEvenPct}% (ไม่คุ้มทุนเทียบ API $0.60/1M)`,
           },
         ],
       };
@@ -293,10 +299,10 @@ export function buildM3TraceSession(
 
     case "m3-config-b-apc": {
       const kv = computeKvPool({
-        vramGb: 24,
+        vramGib: 22.5,
         gpuUtil: 0.85,
-        weightsGb: 15.24,
-        overheadGb: 1.8,
+        weightsGib: 14.19,
+        overheadGib: 1.8,
         kvBytesPerToken: 57344,
       });
       const pa = simulatePagedAttention({
@@ -311,7 +317,7 @@ export function buildM3TraceSession(
         chapterId: "m3",
         scenarioId,
         scenarioTitle: "Config B: BF16 + Automatic Prefix Caching (APC)",
-        scenarioSubtitle: "เปิด APC ลด Shared Prefix Duplication แต่ยังติดเพดาน KV Pool 3.36 GB",
+        scenarioSubtitle: "เปิด APC ลด Shared Prefix Duplication แต่ยังติดเพดาน KV Pool 3.135 GiB",
         modeNote: GUARDRAIL_10_M3,
         events: [
           {
@@ -326,7 +332,7 @@ export function buildM3TraceSession(
             pdu: {
               protocol: "vLLM V1 APC",
               before: { enableApc: false, duplicatedPrefixBlocks: 32 },
-              after: { enableApc: true, sharedBlocksUsed: pa.sharedBlocksUsed, kvPoolGb: kv.kvPoolGb },
+              after: { enableApc: true, sharedBlocksUsed: pa.sharedBlocksUsed, kvPoolGib: kv.kvPoolGib },
               changedKeys: ["enableApc", "sharedBlocksUsed"],
             },
             graphPatch: {
@@ -345,7 +351,7 @@ export function buildM3TraceSession(
             tMs: 25,
             plane: "data",
             packetId: "pkt-m3-b-02",
-            label: `KV Pool Still ${kv.kvPoolGb} GB`,
+            label: `KV Pool Still ${kv.kvPoolGib} GiB`,
             fromNode: "core",
             toNode: "paged",
             status: "ok",
@@ -364,7 +370,7 @@ export function buildM3TraceSession(
               file: "../handbook/chapters/03-vllm-serving-optimization.md",
               symbol: "paged-attention",
             },
-            narrationTh: `แม้ APC ช่วยลด TTFT และ Shared Blocks ได้ แต่เพราะน้ำหนัก BF16 กิน VRAM ไป 15.24 GB จึงยังมี KV Pool เพียง ${kv.kvPoolGb} GB (ต้องใช้ AWQ + util 0.92 ใน Config C เพื่อปลดล็อก 4.76×)`,
+            narrationTh: `แม้ APC ช่วยลด TTFT และ Shared Blocks ได้ แต่เพราะน้ำหนัก BF16 กิน VRAM ไป 14.19 GiB จึงยังมี KV Pool เพียง ${kv.kvPoolGib} GiB (ต้องใช้ AWQ + util 0.92 ใน Config C เพื่อปลดล็อก 4.41×)`,
           },
         ],
       };
@@ -372,10 +378,10 @@ export function buildM3TraceSession(
 
     case "m3-config-c-awq": {
       const kv = computeKvPool({
-        vramGb: 24,
+        vramGib: 22.5,
         gpuUtil: 0.92,
-        weightsGb: 4.42,
-        overheadGb: 1.66,
+        weightsGib: 5.22,
+        overheadGib: 1.66,
         kvBytesPerToken: 57344,
       });
       const pa = simulatePagedAttention({
@@ -391,12 +397,18 @@ export function buildM3TraceSession(
         utilizationPct: 50,
         apiPricePer1M: 0.6,
       });
+      const econHa = computeUnitEconomics({
+        gpuHourlyUsd: 1.7,
+        peakTps: 1450,
+        utilizationPct: 50,
+        apiPricePer1M: 0.6,
+      });
       return {
         sessionId: "m3-config-c-awq",
         chapterId: "m3",
         scenarioId,
         scenarioTitle: "Config C: AWQ + util 0.92 + Chunked Prefill 2048",
-        scenarioSubtitle: "KV Pool ขยายเป็น 16.00 GB (4.76×) · Break-even 27.1% · $0.33/1M @ 50%",
+        scenarioSubtitle: "KV Pool ขยายเป็น 13.82 GiB (4.41×) · Break-even 27.1% · $0.33/1M @ 50%",
         modeNote: GUARDRAIL_10_M3,
         events: [
           {
@@ -410,9 +422,9 @@ export function buildM3TraceSession(
             status: "ok",
             pdu: {
               protocol: "vLLM V1 Unified Chunked Prefill",
-              before: { maxNumBatchedTokens: 2048, enableChunkedPrefill: true },
-              after: { itlProtected: true, kvPoolGb: kv.kvPoolGb, kvTokens: kv.kvTokens },
-              changedKeys: ["kvPoolGb", "kvTokens"],
+              before: { maxNumBatchedTokens: 2048, enableChunkedPrefill: true, decodeFloorMs: 18.67 },
+              after: { itlProtected: true, kvPoolGib: kv.kvPoolGib, kvTokens: kv.kvTokens },
+              changedKeys: ["kvPoolGib", "kvTokens"],
             },
             graphPatch: {
               nodeMetrics: {
@@ -423,7 +435,7 @@ export function buildM3TraceSession(
               file: "../handbook/SPEC_AND_STYLE_GUIDE.md",
               symbol: "guardrail-1",
             },
-            narrationTh: `Unified Chunked Prefill (2048) หั่น Prefill ยาวไม่ให้บล็อก Decode ITL และ AWQ + util 0.92 ขยาย KV Pool เป็น ${kv.kvPoolGb.toFixed(2)} GB (~${Math.round(kv.kvTokens / 1000)}k tokens = 4.76× ของ Config A)`,
+            narrationTh: `Unified Chunked Prefill (2048) + AWQ (decode floor 18.67 ms) + util 0.92 ขยาย KV Pool เป็น ${kv.kvPoolGib.toFixed(2)} GiB (${kv.kvTokens.toLocaleString("en-US")} tokens = 4.41× ของ Config A)`,
           },
           {
             step: 1,
@@ -466,10 +478,11 @@ export function buildM3TraceSession(
               after: {
                 costPer1M: econ.costPer1M,
                 breakEvenPct: econ.breakEvenPct,
+                ha2xL4BreakEvenPct: econHa.breakEvenPct,
                 savingsPct: econ.savingsPct,
                 evalGate: "Thai/JSON Eval PASS (Guardrail #12)",
               },
-              changedKeys: ["costPer1M", "breakEvenPct"],
+              changedKeys: ["costPer1M", "breakEvenPct", "ha2xL4BreakEvenPct"],
             },
             graphPatch: {
               nodeMetrics: {
@@ -480,7 +493,7 @@ export function buildM3TraceSession(
               file: "../handbook/labs/m6-capstone-siamshield/src/siamshield_simulator.py",
               symbol: "unit_economics",
             },
-            narrationTh: `Unit Economics: ต้นทุน $${econ.costPer1M}/1M tokens (ประหยัด ${econ.savingsPct}% ที่ 50% util, Break-even ${econ.breakEvenPct}%) และต้องผ่าน Thai/JSON Eval Gate (Guardrail #12)`,
+            narrationTh: `Unit Economics: 1× L4 ต้นทุน $${econ.costPer1M}/1M tokens (ประหยัด ${econ.savingsPct}% ที่ 50% util, Break-even ${econ.breakEvenPct}% | 2× L4 HA Break-even ${econHa.breakEvenPct}%) และต้องผ่าน Thai/JSON Eval Gate (Guardrail #12)`,
           },
         ],
       };
@@ -488,18 +501,24 @@ export function buildM3TraceSession(
 
     case "m3-config-d-fp8": {
       const kv = computeKvPool({
-        vramGb: 24,
+        vramGib: 22.5,
         gpuUtil: 0.92,
-        weightsGb: 7.62,
-        overheadGb: 1.66,
+        weightsGib: 8.11,
+        overheadGib: 1.66,
         kvBytesPerToken: 28672,
+      });
+      const econ = computeUnitEconomics({
+        gpuHourlyUsd: 0.85,
+        peakTps: 1040,
+        utilizationPct: 50,
+        apiPricePer1M: 0.6,
       });
       return {
         sessionId: "m3-config-d-fp8",
         chapterId: "m3",
         scenarioId,
-        scenarioTitle: "Config D: FP8 Weights + FP8 KV-Cache (28,672 B/tok)",
-        scenarioSubtitle: "ลดขนาด KV-Cache ต่อ Token ลงครึ่งหนึ่ง (12.80 GB KV Pool ≈ 478k tokens)",
+        scenarioTitle: "Config D: FP8 Weights + FP8 KV-Cache (28 KiB/tok)",
+        scenarioSubtitle: "Ada FP8 + 2× KV Capacity: TTFT 680ms, ITL 29.2ms, 1,040 tok/s (3.3% KV)",
         modeNote: GUARDRAIL_10_M3,
         events: [
           {
@@ -513,21 +532,30 @@ export function buildM3TraceSession(
             status: "ok",
             pdu: {
               protocol: "vLLM V1 FP8",
-              before: { fp16KvBytesPerTok: 57344, weightsGb: 7.62 },
-              after: { fp8KvBytesPerTok: 28672, kvPoolGb: kv.kvPoolGb, kvTokens: kv.kvTokens },
-              changedKeys: ["fp8KvBytesPerTok", "kvPoolGb", "kvTokens"],
+              before: { fp16KvBytesPerTok: 57344, weightsGib: 8.11 },
+              after: {
+                fp8KvBytesPerTok: 28672,
+                kvPoolGib: kv.kvPoolGib,
+                kvTokens: kv.kvTokens,
+                c32TtftMs: 680,
+                c32ItlMs: 29.2,
+                c32Tps: 1040,
+                c32KvPct: 3.3,
+                breakEvenPct: econ.breakEvenPct,
+              },
+              changedKeys: ["fp8KvBytesPerTok", "kvPoolGib", "kvTokens", "c32Tps"],
             },
             graphPatch: {
               nodeMetrics: {
-                core: { health: "healthy", badgeText: "FP8 KV 28KB/tok" },
-                awq: { health: "healthy", badgeText: `${kv.kvPoolGb.toFixed(2)} GB POOL` },
+                core: { health: "healthy", badgeText: "FP8 KV 28KiB/tok" },
+                awq: { health: "healthy", badgeText: `${kv.kvPoolGib.toFixed(2)} GiB · BE ${econ.breakEvenPct}%` },
               },
             },
             codeRef: {
               file: "../handbook/chapters/03-vllm-serving-optimization.md",
               symbol: "config-d-fp8",
             },
-            narrationTh: `FP8 ลดขนาด KV-Cache จาก 57,344 เหลือ 28,672 B/tok ได้ KV Pool ${kv.kvPoolGb.toFixed(2)} GB รองรับ ~${Math.round(kv.kvTokens / 1000)}k tokens พร้อมตรวจ Thai/JSON Eval Gate`,
+            narrationTh: `FP8 ลดขนาด KV-Cache จาก 57,344 เหลือ 28,672 B/tok ได้ KV Pool ${kv.kvPoolGib.toFixed(2)} GiB (~${Math.round(kv.kvTokens / 1000)}k tokens), TTFT 680ms, ITL 29.2ms, 1,040 tok/s (3.3% KV) และ BE ${econ.breakEvenPct}%`,
           },
         ],
       };
@@ -609,7 +637,7 @@ export function buildM3TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "timestamp_bug",
             },
             narrationTh: injectTimestamp

@@ -5,6 +5,7 @@ import ch03 from "../../../handbook/chapters/03-vllm-serving-optimization.md?raw
 import ch04 from "../../../handbook/chapters/04-ai-gateway-governance.md?raw";
 import ch05 from "../../../handbook/chapters/05-observability-autoscaling-sre.md?raw";
 import ch06 from "../../../handbook/chapters/06-capstone-siamshield-ai.md?raw";
+import ch07 from "../../../handbook/chapters/07-cluster-training-kueue-dra-slurm.md?raw";
 
 /** Canonical constants from handbook/SPEC_AND_STYLE_GUIDE.md (read-only SSOT). */
 export const CANON = {
@@ -145,9 +146,25 @@ export const CHAPTER_REGISTRY: ChapterEntry[] = [
     labDir: "labs/m6-capstone-siamshield/",
     verifyCmd: "bash labs/m6-capstone-siamshield/verify_capstone.sh",
     simulatorName: "M6: SiamShield Perfect Storm Mission Control",
-    simulatorGoal: "จำลอง Two-Tier Isolation, Perfect Storm, 5-DoD Rubric & 29 Interview Cards",
+    simulatorGoal: "จำลอง Two-Tier Isolation, Perfect Storm, 5-DoD Rubric & 34 Interview Cards",
     file: "chapters/06-capstone-siamshield-ai.md",
     content: ch06,
+  },
+  {
+    id: "m7",
+    code: "M7",
+    weeks: "สัปดาห์ที่ 19–21 (Block 7)",
+    title: "บทที่ 7: AI Cluster Scheduling & Training Infrastructure — Kueue, DRA และ Slurm",
+    shortTitle: "Kueue, DRA & Slurm Training",
+    subtitle: "Cohort Borrowing · DRA v1 CEL · Young-Daly Goodput · Slurm Requeue",
+    gate: "Block 7 Extension",
+    dods: ["DoD #1 (ADR-005)", "DoD #2 (Kueue/DRA)", "DoD #4 (Slurm Drain)"],
+    labDir: "labs/m7-cluster-training/",
+    verifyCmd: "VERIFY_MODE=static bash labs/m7-cluster-training/verify_m7.sh",
+    simulatorName: "M7: Kueue Cohort, DRA CEL & Slurm Training Lab",
+    simulatorGoal: "จำลอง Kueue Cohort Borrowing & SIGTERM exit 143, DRA v1 CEL compareTo และ Slurm Multi-Node Requeue",
+    file: "chapters/07-cluster-training-kueue-dra-slurm.md",
+    content: ch07,
   },
 ];
 

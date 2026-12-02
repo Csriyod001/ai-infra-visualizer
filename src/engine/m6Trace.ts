@@ -240,11 +240,15 @@ export function buildM6TraceSession(scenarioId: string): SimulationSession {
           after: {
             routedBackend: sim.routedBackend,
             failoverTriggered: sim.failoverTriggered,
+            transientFailoverTtftMs: "3100–3600 ms",
+            steadyStateTtftMs: sim.steadyStateTtftMs,
             realtimeTtftMs: sim.realtimeTtftMs,
+            realtimeItlMs: sim.realtimeItlMs,
+            tStep2048Ms: "260–380 ms",
             realtimeSloPass: sim.realtimeSloPass,
           },
           changedKeys: ["routedBackend", "failoverTriggered", "realtimeTtftMs"],
-          summary: `Failover to ${sim.routedBackend}; Realtime TTFT ${sim.realtimeTtftMs}ms < 800ms SLA PASS`,
+          summary: `Failover to ${sim.routedBackend}; Transient ~3.1–3.6s -> Steady-State ${sim.steadyStateTtftMs.toFixed(1)}ms (<800ms PASS)`,
         },
         graphPatch: {
           nodeMetrics: {
@@ -256,7 +260,7 @@ export function buildM6TraceSession(scenarioId: string): SimulationSession {
           file: "../handbook/labs/m6-capstone-siamshield/src/siamshield_simulator.py",
           symbol: "simulate_failover",
         },
-        narrationTh: `Primary Blackhole เกิดขึ้นพร้อมกัน → Gateway สลับไป ${sim.routedBackend} คุม Realtime TTFT ที่ ${sim.realtimeTtftMs}ms (<800ms) และ ITL ${sim.realtimeItlMs}ms (<30ms) ผ่าน SLA!`,
+        narrationTh: `Primary Blackhole → Gateway สลับไป ${sim.routedBackend} (Transient failover ~3.1–3.6s ตาม stream_timeout 3.0s; หลังสลับแล้ว Steady-State TTFT ${sim.steadyStateTtftMs.toFixed(1)}ms, ITL ${sim.realtimeItlMs}ms ผ่าน SLA!)`,
       },
       {
         step: 3,

@@ -3,9 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { MetricCell, MetricStrip } from "@/components/ui/metric-strip";
 import { Slider } from "@/components/ui/slider";
 import { StatusBanner } from "@/components/ui/status-banner";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   INC_2026_1111_TIMELINE,
+  KEDA_SCALING_SPEC,
   calculateKedaDesiredReplicas,
   computeBurnRate,
   evaluatePrometheusAlerts,
@@ -17,6 +19,9 @@ export function M5ObservabilitySim() {
   const [dcgmMode, setDcgmMode] = useState<"decode" | "prefill">("decode");
   const [waitingQueue, setWaitingQueue] = useState(18);
   const [kvUsagePct, setKvUsagePct] = useState(94);
+  const [xidFault, setXidFault] = useState(false);
+  const [eccDbeFault, setEccDbeFault] = useState(false);
+  const [clockThrottle, setClockThrottle] = useState(false);
   const [frameIdx, setFrameIdx] = useState(2);
 
   useEffect(() => {
@@ -40,6 +45,9 @@ export function M5ObservabilitySim() {
     kvCacheUsage: kvUsagePct / 100,
     preemptionsTotal: kvUsagePct >= 90 ? 6 : 0,
     ttftP95Ms: waitingQueue > 5 ? 2950 : 420,
+    xidErrors: xidFault ? 31 : 0,
+    eccDbeIncrease5m: eccDbeFault ? 1 : 0,
+    clockThrottleReasons: clockThrottle ? 4 : 0,
   });
 
   const liveErrorRatePct =
@@ -145,6 +153,49 @@ export function M5ObservabilitySim() {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-2">
+          <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+            <label htmlFor="m5-fault-xid" className="min-w-0 cursor-pointer leading-tight text-foreground">
+              <span className="block font-medium">XID Error</span>
+              <code className="block truncate font-mono text-[9.5px] text-muted-foreground">DCGM_FI_DEV_XID_ERRORS</code>
+            </label>
+            <Switch
+              id="m5-fault-xid"
+              data-testid="m5-fault-xid"
+              checked={xidFault}
+              onCheckedChange={setXidFault}
+            />
+          </div>
+          <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+            <label htmlFor="m5-fault-ecc" className="min-w-0 cursor-pointer leading-tight text-foreground">
+              <span className="block font-medium">ECC DBE</span>
+              <code className="block truncate font-mono text-[9.5px] text-muted-foreground">DCGM_FI_DEV_ECC_DBE_VOL_TOTAL</code>
+            </label>
+            <Switch
+              id="m5-fault-ecc"
+              data-testid="m5-fault-ecc"
+              checked={eccDbeFault}
+              onCheckedChange={setEccDbeFault}
+            />
+          </div>
+          <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+            <label htmlFor="m5-fault-throttle" className="min-w-0 cursor-pointer leading-tight text-foreground">
+              <span className="block font-medium">Clock Throttle</span>
+              <code className="block truncate font-mono text-[9.5px] text-muted-foreground">DCGM_FI_DEV_CLOCK_THROTTLE_REASONS</code>
+            </label>
+            <Switch
+              id="m5-fault-throttle"
+              data-testid="m5-fault-throttle"
+              checked={clockThrottle}
+              onCheckedChange={setClockThrottle}
+            />
+          </div>
+        </div>
+
+        <p data-testid="m5-keda-damping" className="font-mono text-[10px] tabular-nums text-muted-foreground">
+          Scale-Down Damping: stabilizationWindowSeconds={KEDA_SCALING_SPEC.stabilizationWindowSeconds}s (3→1 anti-flapping, {KEDA_SCALING_SPEC.scaleDownPodsPerMin} pod/60s) · cooldownPeriod={KEDA_SCALING_SPEC.cooldownPeriodSec}s (1→0 only)
+        </p>
+
         {alerts.length === 0 ? (
           <StatusBanner tone="emerald" className="text-[11px] font-medium">
             Alerts: NONE (Within 99.9% SLO)
@@ -152,7 +203,11 @@ export function M5ObservabilitySim() {
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {alerts.map((a) => (
-              <Badge key={a} tone="rose" className="font-mono text-[10px] font-semibold">
+              <Badge
+                key={a}
+                tone={a.endsWith("Warning") ? "amber" : "rose"}
+                className="font-mono text-[10px] font-semibold"
+              >
                 {a}
               </Badge>
             ))}

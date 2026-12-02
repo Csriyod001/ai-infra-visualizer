@@ -30,7 +30,7 @@ export function NumericStepper({
     <div
       data-slot="numeric-stepper"
       className={cn(
-        "inline-flex h-10 sm:h-9 w-full items-center overflow-hidden rounded-[var(--radius-control)] border border-border-strong bg-secondary/60",
+        "inline-flex h-10 sm:h-9 w-full items-center overflow-hidden rounded-[var(--radius-control)] border border-border-strong bg-secondary/60 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/35",
         className,
       )}
     >

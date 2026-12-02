@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + persistence", async ({ page }) => {
+test("phase 2-3 all 8 interactive simulators M0-M7 + reader + topology + a11y + persistence", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -80,6 +80,17 @@ test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + 
   await expect(page.getByTestId("m6-dod-verdict")).toContainText("AUTO-FAIL");
   await assertZeroOrphanedInputs();
 
+  // M7: Kueue Cohort, DRA v1 CEL, and Slurm Requeue
+  await page.getByTestId("chapter-btn-m7").click();
+  await expect(page.getByTestId("m7-summary-strip")).toContainText("100%");
+  await page.getByTestId("m7-preset-preempt").click();
+  await expect(page.getByTestId("m7-kueue-outcome")).toContainText("exit 143");
+  await page.getByTestId("m7-tab-dra").click();
+  await expect(page.getByTestId("m7-dra-results")).toContainText("NVIDIA L4");
+  await page.getByTestId("m7-tab-slurm").click();
+  await expect(page.getByTestId("m7-slurm-status")).toContainText("c[1-2]");
+  await assertZeroOrphanedInputs();
+
   // Keyboard-accessible split separator
   const sep = page.locator('[role="separator"]');
   await sep.focus();
@@ -88,9 +99,9 @@ test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + 
   const afterRatio = Number(await sep.getAttribute("aria-valuenow"));
   expect(afterRatio).toBe(beforeRatio + 2);
 
-  // Topology tab & Theme toggle & Persistence
+  // Topology tab (M7 has 5 nodes) & Theme toggle & Persistence
   await page.getByTestId("stage-tab-topology").click();
-  await expect(page.locator(".react-flow__node")).toHaveCount(4);
+  await expect(page.locator(".react-flow__node")).toHaveCount(5);
 
   const html = page.locator("html");
   await expect(html).toHaveClass(/dark/);
@@ -99,7 +110,7 @@ test("phase 2-3 all 7 interactive simulators M0-M6 + reader + topology + a11y + 
 
   await page.getByTestId("complete-m0").click();
   await page.reload();
-  await expect(page.locator("header")).toContainText("1/7");
+  await expect(page.locator("header")).toContainText("1/8");
 
   expect(errors).toEqual([]);
 });

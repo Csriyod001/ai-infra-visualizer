@@ -7,6 +7,7 @@ import { StatusBanner } from "@/components/ui/status-banner";
 import { Switch } from "@/components/ui/switch";
 import {
   extractThaiIdCandidates,
+  maskPostCallOutput,
   maskThaiPii,
   pickEppEndpoint,
   simulateFailover,
@@ -18,6 +19,7 @@ export function M4GatewaySim() {
   const simPreset = useHandbookStore((s) => s.simPreset);
   const [rawPrompt, setRawPrompt] = useState("ตรวจสอบลูกค้า 1-1007-01234-56-1 โทร 081-234-5678");
   const [strictChecksum, setStrictChecksum] = useState(false);
+  const [postCallEnabled, setPostCallEnabled] = useState(true);
 
   const [criticality, setCriticality] = useState<"Critical" | "Sheddable">("Critical");
   const [pod1Kv, setPod1Kv] = useState(90);
@@ -42,6 +44,15 @@ export function M4GatewaySim() {
   }, [simPreset]);
 
   const pdpa = maskThaiPii(rawPrompt, strictChecksum);
+  const simulatedModelEcho = `ยืนยันข้อมูล: ${rawPrompt}`;
+  const postCall = postCallEnabled
+    ? maskPostCallOutput(simulatedModelEcho, strictChecksum)
+    : {
+        masked: simulatedModelEcho,
+        outputRedactions: 0,
+        hook: "async_post_call_success_hook" as const,
+        defenseLayers: [],
+      };
   const idCandidates = extractThaiIdCandidates(rawPrompt);
   const checksumStatus =
     idCandidates.length === 0
@@ -95,21 +106,83 @@ export function M4GatewaySim() {
           />
         </div>
 
+        <div className="flex flex-wrap gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="m4-sample-standard"
+            onClick={() => setRawPrompt("ตรวจสอบลูกค้า 1-1007-01234-56-1 โทร 081-234-5678")}
+            className="h-8 text-[11px]"
+          >
+            มาตรฐาน
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="m4-sample-contiguous"
+            onClick={() => setRawPrompt("เลขบัตร1100701234561ครับ โทร0812345678")}
+            className="h-8 text-[11px]"
+          >
+            ติดอักษรไทย
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="m4-sample-obfuscated"
+            onClick={() => setRawPrompt("ลูกค้า ๑–๑๐๐๗–\u200b๐๑๒๓๔–๕๖–๑ โทร ๐๘๑-๒๓๔-๕๖๗๘")}
+            className="h-8 text-[11px]"
+          >
+            เลขไทย + Zero-Width
+          </Button>
+        </div>
+
         <StatusBanner
           tone="emerald"
           data-testid="m4-pdpa-output"
           icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
           className="font-mono text-[11px] font-medium break-words"
         >
-          Sanitized (ก่อนเข้า Redis &amp; LLM): {pdpa.masked}{" "}
+          Sanitized (pre_call ก่อนเข้า Redis &amp; LLM): {pdpa.masked}{" "}
           <span className="text-muted-foreground">({pdpa.redactions} redactions)</span>
+        </StatusBanner>
+
+        <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+          <label htmlFor="m4-postcall-switch" className="cursor-pointer font-medium text-foreground">
+            post_call Defense-in-Depth (async_post_call_success_hook)
+          </label>
+          <Switch
+            id="m4-postcall-switch"
+            data-testid="m4-postcall-toggle"
+            checked={postCallEnabled}
+            onCheckedChange={setPostCallEnabled}
+          />
+        </div>
+
+        <StatusBanner
+          tone={postCallEnabled ? "cyan" : "amber"}
+          data-testid="m4-postcall-status"
+          icon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+          className="font-mono text-[11px] font-medium break-words"
+        >
+          {postCallEnabled
+            ? `post_call (Non-streaming): ${postCall.masked} (${postCall.outputRedactions} output redactions) · Prod: Layer-2 NER + Layer-3 SSE 24-char buffer`
+            : "post_call Hook ปิดอยู่ — ควรเปิด Defense-in-Depth คู่กับ Layer-2 NER & Layer-3 SSE Buffer"}
         </StatusBanner>
       </div>
 
       {/* 2. EPP Endpoint Picker */}
       <div className="space-y-3 border-t border-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-foreground">2. K8s GAIE v1 Endpoint Picker (EPP)</h3>
+          <div>
+            <h3 className="text-xs font-bold text-foreground">2. K8s GAIE v1.0.0 Endpoint Picker (EPP)</h3>
+            <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+              InferenceObjective (v1alpha2 · spec.poolRef: vllm-qwen-pool) · Header: x-gateway-inference-objective:{" "}
+              {criticality === "Critical" ? "qwen-tier-realtime (+100)" : "qwen-tier-batch (-10)"} · Overlay: ai-inference-gateway:8080/v1 (~1–2 ms hop)
+            </p>
+          </div>
           <div className="flex gap-1.5">
             {(["Critical", "Sheddable"] as const).map((c) => (
               <Button

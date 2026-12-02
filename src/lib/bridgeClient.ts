@@ -48,22 +48,26 @@ export interface BridgeVramParityRequest {
   kv_precision: string;
   seq_len: number;
   concurrent_seqs: number;
-  gpu_vram_gb: number;
+  gpu_vram_gib: number;
   gpu_memory_utilization: number;
   num_replicas: number;
   enforce_eager: boolean;
+  runtime_overhead_gib?: number;
 }
 
 export interface BridgeVramParityResult {
   model_id: string;
-  weights_gb: number;
+  weights_gib: number;
   kv_cache_bytes_per_token: number;
-  kv_cache_gb: number;
-  overhead_gb: number;
-  total_vram_gb: number;
+  kv_cache_gib: number;
+  overhead_gib: number;
   total_vram_gib: number;
+  total_vram_gb: number;
+  available_kv_pool_gib: number;
+  max_kv_tokens_on_gpu: number;
   fits_gpu: boolean;
   max_concurrent_seqs_on_gpu: number;
+  max_concurrent_per_replica: number;
   source: string;
 }
 

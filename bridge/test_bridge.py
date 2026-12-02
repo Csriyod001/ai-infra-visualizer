@@ -13,6 +13,7 @@ def test_health_and_read_only_ssot():
     assert data["handbook_found"] is True
     assert data["handbook_read_only"] is True
     assert "m6-capstone" in data["allowlisted_labs"]
+    assert "m7-verify" in data["allowlisted_labs"]
 
 
 def test_services_returns_all_five_canonical_ports():
@@ -46,7 +47,7 @@ def test_metrics_ssrf_guard_rejects_external_host():
 def test_labs_allowlist_and_capstone_execution():
     list_resp = client.get("/api/labs")
     assert list_resp.status_code == 200
-    assert len(list_resp.json()["labs"]) == 4
+    assert len(list_resp.json()["labs"]) == 5
 
     bad_resp = client.post("/api/labs/rm-rf/run")
     assert bad_resp.status_code == 404
@@ -56,6 +57,12 @@ def test_labs_allowlist_and_capstone_execution():
     body = run_resp.json()
     assert body["exit_code"] == 0
     assert "SiamShield" in body["stdout"]
+
+    m7_resp = client.post("/api/labs/m7-verify/run")
+    assert m7_resp.status_code == 200
+    m7_body = m7_resp.json()
+    assert m7_body["exit_code"] == 0
+    assert "ALL MILESTONE 7 CHECKS PASSED" in m7_body["stdout"]
 
 
 def test_python_vram_parity_vectors():
@@ -67,14 +74,14 @@ def test_python_vram_parity_vectors():
             "kv_precision": "fp16",
             "seq_len": 8192,
             "concurrent_seqs": 32,
-            "gpu_vram_gb": 24,
+            "gpu_vram_gib": 22.50,
             "gpu_memory_utilization": 1.0,
         },
     )
     assert oom_resp.status_code == 200
     oom = oom_resp.json()
     assert oom["fits_gpu"] is False
-    assert 52.0 <= oom["total_vram_gb"] <= 53.5
+    assert oom["total_vram_gib"] == 49.46
 
     awq_resp = client.post(
         "/api/parity/vram",
@@ -84,13 +91,37 @@ def test_python_vram_parity_vectors():
             "kv_precision": "fp16",
             "seq_len": 4096,
             "concurrent_seqs": 32,
-            "gpu_vram_gb": 24,
+            "gpu_vram_gib": 22.50,
             "gpu_memory_utilization": 0.92,
         },
     )
     assert awq_resp.status_code == 200
     awq = awq_resp.json()
     assert awq["fits_gpu"] is True
+    assert awq["weights_gib"] == 5.22
+    assert awq["total_vram_gib"] == 14.72
+    assert awq["max_concurrent_seqs_on_gpu"] == 59
+
+    ts_resp = client.post(
+        "/api/parity/vram",
+        json={
+            "model_id": "Qwen/Qwen2.5-0.5B-Instruct",
+            "weight_precision": "bf16",
+            "kv_precision": "fp16",
+            "seq_len": 2048,
+            "concurrent_seqs": 8,
+            "gpu_vram_gib": 22.50,
+            "gpu_memory_utilization": 0.80,
+            "num_replicas": 4,
+            "enforce_eager": True,
+        },
+    )
+    assert ts_resp.status_code == 200
+    ts = ts_resp.json()
+    assert ts["fits_gpu"] is True
+    assert ts["total_vram_gib"] == 7.23
+    assert ts["max_concurrent_per_replica"] == 122
+    assert ts["max_concurrent_seqs_on_gpu"] == 488
 
     bad_precision = client.post(
         "/api/parity/vram",
@@ -206,3 +237,35 @@ def test_live_probe_ssrf_guard_and_loopback_trace():
     assert session["chapterId"] == "m4"
     assert len(session["events"]) == 3
     assert "Guardrail #10" in session["modeNote"]
+
+
+def test_ssrf_blocks_self_port_and_path_traversal_blocks_null_and_symlink(tmp_path):
+    r_self = client.post(
+        "/api/live/probe-request",
+        json={
+            "target_url": "http://127.0.0.1:8787/api/health",
+            "metrics_url": "http://127.0.0.1:8000/metrics",
+        },
+    )
+    assert r_self.status_code == 400
+
+    r_null = client.get("/api/handbook/file", params={"path": "SPEC_AND_STYLE_GUIDE.md\x00.txt"})
+    assert r_null.status_code == 400
+
+    # Verify _chapter_live_nodes covers all M0..M7 chapters
+    from app import _chapter_live_nodes
+    for ch in ("m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"):
+        gw, backend, telem = _chapter_live_nodes(ch)
+        assert gw and backend and telem
+
+
+def test_m4_python_tracer_obfuscated_post_call():
+    resp = client.post("/api/trace/m4/m4-post-call-obfuscated", json={})
+    assert resp.status_code == 200
+    data = resp.json()
+    events = data["events"]
+    assert len(events) == 3
+    assert events[0]["pdu"]["after"]["redaction_count"] == 2
+    assert events[2]["pdu"]["after"]["redaction_count"] == 1
+    assert "<THAI_ID_REDACTED>" in events[2]["pdu"]["after"]["sanitized_output"]
+

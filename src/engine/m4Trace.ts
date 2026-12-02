@@ -1,4 +1,5 @@
 import {
+  maskPostCallOutput,
   maskThaiPii,
   pickEppEndpoint,
   simulateFailover,
@@ -49,6 +50,12 @@ export const M4_SCENARIOS: TraceScenarioMeta[] = [
     label: "7. Zero-Trust NetworkPolicy DROP",
     description: "Client พยายามยิงตรงเข้า vllm-primary:8000 ข้าม Gateway → โดน K8s NetworkPolicy DROP",
   },
+  {
+    id: "m4-post-call-obfuscated",
+    chapterId: "m4",
+    label: "8. Obfuscated Thai PDPA + post_call Hook",
+    description: "จับเลขบัตรติดคำไทย/เลขไทย/zero-width และซ้อน async_post_call_success_hook ก่อนส่งคืนผู้ใช้",
+  },
 ];
 
 const SAMPLE_VALID_PII = "ตรวจสอบลูกค้า 1-1007-01234-56-1 โทร 081-234-5678";
@@ -72,7 +79,7 @@ export function buildM4TraceSession(scenarioId: string): SimulationSession {
             packetId: "pkt-pdpa-01",
             label: "Pre-Call PDPA Masking",
             fromNode: "gw",
-            toNode: "gw",
+            toNode: "redis",
             status: "ok",
             pdu: {
               protocol: "LiteLLM Pre-Call Hook",
@@ -154,7 +161,7 @@ export function buildM4TraceSession(scenarioId: string): SimulationSession {
             packetId: "pkt-mod11-01",
             label: "Modulo-11 Check",
             fromNode: "gw",
-            toNode: "gw",
+            toNode: "epp",
             status: "ok",
             pdu: {
               protocol: "PDPA Modulo-11",
@@ -188,9 +195,14 @@ export function buildM4TraceSession(scenarioId: string): SimulationSession {
             toNode: "epp",
             status: "ok",
             pdu: {
-              protocol: "GAIE v1 EPP",
-              before: { criticality: "Critical", scores: epp.scores },
-              after: { winnerId: epp.winnerId, shed429: epp.shed429 },
+              protocol: "GAIE v1.0.0 EPP (InferenceObjective v1alpha2)",
+              before: {
+                criticality: "Critical",
+                header: "x-gateway-inference-objective: qwen-tier-realtime",
+                overlay: "ai-inference-gateway:8080/v1",
+                scores: epp.scores,
+              },
+              after: { winnerId: epp.winnerId, shed429: epp.shed429, poolRef: "vllm-qwen-pool" },
               changedKeys: ["winnerId"],
             },
             graphPatch: {
@@ -545,6 +557,101 @@ export function buildM4TraceSession(scenarioId: string): SimulationSession {
         ],
       };
 
+    case "m4-post-call-obfuscated": {
+      const obfPrompt = "เลขบัตร\u200b1100701234561ครับ โทร ๐๘๑-๒๓๔-๕๖๗๘";
+      const preMasked = maskThaiPii(obfPrompt, false);
+      const rawBackendOut = "ผลตรวจสอบลูกค้า 1100701234561 สถานะปกติ";
+      const postMasked = maskPostCallOutput(rawBackendOut, false);
+      return {
+        sessionId: "m4-post-call-obfuscated",
+        chapterId: "m4",
+        scenarioId,
+        scenarioTitle: "Obfuscated Thai PDPA + async_post_call_success_hook",
+        scenarioSubtitle: "NFKC + Zero-Width Strip + เลขไทย ๐-๙ + (?<!\\d)...(?!\\d) ทั้ง Pre-call และ Post-call",
+        events: [
+          {
+            step: 0,
+            tMs: 0,
+            plane: "security",
+            packetId: "pkt-m4-obf-01",
+            label: "Pre-Call Obfuscated PDPA Mask",
+            fromNode: "gw",
+            toNode: "epp",
+            status: "ok",
+            pdu: {
+              protocol: "PDPAPIIMasker.mask_text (NFKC + Thai Digits)",
+              before: { rawPrompt: obfPrompt, zeroWidthPresent: true },
+              after: { maskedPrompt: preMasked.masked, redactions: preMasked.redactions },
+              changedKeys: ["maskedPrompt", "redactions"],
+            },
+            graphPatch: {
+              nodeMetrics: {
+                gw: { health: "healthy", latencyMs: 2, badgeText: `PDPA x${preMasked.redactions}` },
+              },
+            },
+            codeRef: {
+              file: "../handbook/labs/m4-gateway/mock_vllm_server/pdpa_guardrail.py",
+              symbol: "mask_text",
+            },
+            narrationTh: `Pre-Call Hook ลบ zero-width (\\u200b), แปลงเลขไทย (๐-๙) และจับเลขบัตรติดคำไทย ("เลขบัตร1100701234561ครับ") ได้ครบ ${preMasked.redactions} จุด`,
+          },
+          {
+            step: 1,
+            tMs: 18,
+            plane: "data",
+            packetId: "pkt-m4-obf-02",
+            label: "Backend Raw Output (PII Leak Risk)",
+            fromNode: "p1",
+            toNode: "epp",
+            status: "failover",
+            pdu: {
+              protocol: "vLLM Backend Response",
+              before: { inferenceComplete: true },
+              after: { rawOutput: rawBackendOut },
+              changedKeys: ["rawOutput"],
+            },
+            graphPatch: {
+              nodeMetrics: {
+                p1: { health: "degraded", badgeText: "RAW PII OUT" },
+              },
+            },
+            codeRef: {
+              file: "../handbook/labs/m4-gateway/mock_vllm_server/app.py",
+              symbol: "handle_chat_completion",
+            },
+            narrationTh: "โมเดลสร้างคำตอบที่มีเลข 13 หลักติดออกมาจาก Context → ส่งย้อนกลับผ่าน Gateway",
+          },
+          {
+            step: 2,
+            tMs: 22,
+            plane: "security",
+            packetId: "pkt-m4-obf-03",
+            label: "Post-Call Hook Redacted",
+            fromNode: "epp",
+            toNode: "gw",
+            status: "ok",
+            pdu: {
+              protocol: "async_post_call_success_hook",
+              before: { rawOutput: rawBackendOut },
+              after: { sanitizedOutput: postMasked.masked, redactions: postMasked.outputRedactions },
+              changedKeys: ["sanitizedOutput", "redactions"],
+            },
+            graphPatch: {
+              nodeMetrics: {
+                gw: { health: "healthy", badgeText: "POST-CALL SAFE" },
+                p1: { health: "healthy", badgeText: "200 OK" },
+              },
+            },
+            codeRef: {
+              file: "../handbook/labs/m4-gateway/mock_vllm_server/pdpa_guardrail.py",
+              symbol: "async_post_call_success_hook",
+            },
+            narrationTh: `async_post_call_success_hook ตรวจจับและปิดบังเลข 13 หลักในคำตอบเป็น <THAI_ID_REDACTED> (${postMasked.outputRedactions} จุด) ก่อนส่งคืน Client`,
+          },
+        ],
+      };
+    }
+
     case "m4-happy-path":
     default: {
       const epp = pickEppEndpoint(
@@ -599,9 +706,14 @@ export function buildM4TraceSession(scenarioId: string): SimulationSession {
             toNode: "epp",
             status: "ok",
             pdu: {
-              protocol: "GAIE v1 EPP",
-              before: { criticality: "Critical", scores: epp.scores },
-              after: { winnerId: epp.winnerId, shed429: false },
+              protocol: "GAIE v1.0.0 EPP (InferenceObjective v1alpha2)",
+              before: {
+                criticality: "Critical",
+                header: "x-gateway-inference-objective: qwen-tier-realtime",
+                overlay: "ai-inference-gateway:8080/v1",
+                scores: epp.scores,
+              },
+              after: { winnerId: epp.winnerId, shed429: false, poolRef: "vllm-qwen-pool" },
               changedKeys: ["winnerId"],
             },
             graphPatch: {

@@ -1,8 +1,25 @@
-const THAI_ID_RE = /\b[1-8](?:[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d|\d{12})\b/g;
+const ZERO_WIDTH_RE = /[\u200b\u200c\u200d\ufeff]/g;
+const THAI_DIGITS = "๐๑๒๓๔๕๖๗๘๙";
+const DASH_RE = /[–—−]/g;
+
+/**
+ * Normalizes text identically to `PDPAPIIMasker.normalize_text` in `pdpa_guardrail.py`:
+ * NFKC -> strip zero-width chars -> fold Thai numerals (๐-๙ -> 0-9) -> unify dashes.
+ */
+export function normalizePdpaText(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(ZERO_WIDTH_RE, "")
+    .replace(/[๐-๙]/g, (ch) => String(THAI_DIGITS.indexOf(ch)))
+    .replace(DASH_RE, "-");
+}
+
+// Digit boundaries (?<!\d)...(?!\d) catch Thai contiguous scripts like "เลขบัตร1100701234561ครับ"
+const THAI_ID_RE = /(?<!\d)[1-8](?:[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d|\d{12})(?!\d)/g;
 const THAI_PHONE_RE = /(?<![\d.])(?:0|\+?66[-\s]?)[689]\d[-\s]?\d{3}[-\s]?\d{4}(?!\d)/g;
 
 export function validateThaiIdChecksum(input: string): boolean {
-  const clean = input.replace(/\D/g, "");
+  const clean = normalizePdpaText(input).replace(/\D/g, "");
   if (clean.length !== 13 || clean[0] === "0" || clean[0] === "9") return false;
   let total = 0;
   for (let i = 0; i < 12; i++) {
@@ -15,9 +32,10 @@ export function validateThaiIdChecksum(input: string): boolean {
 export function maskThaiPii(
   text: string,
   strictChecksum = false,
-): { masked: string; redactions: number } {
+): { masked: string; redactions: number; normalized: string } {
+  const normalized = normalizePdpaText(text);
   let redactions = 0;
-  const maskedIds = text.replace(THAI_ID_RE, (candidate) => {
+  const maskedIds = normalized.replace(THAI_ID_RE, (candidate) => {
     if (strictChecksum && !validateThaiIdChecksum(candidate)) return candidate;
     redactions += 1;
     return "<THAI_ID_REDACTED>";
@@ -26,7 +44,21 @@ export function maskThaiPii(
     redactions += 1;
     return "<THAI_PHONE_REDACTED>";
   });
-  return { masked, redactions };
+  return { masked, redactions, normalized };
+}
+
+export function maskPostCallOutput(responseText: string, strictChecksum = false) {
+  const { masked, redactions } = maskThaiPii(responseText, strictChecksum);
+  return {
+    masked,
+    outputRedactions: redactions,
+    hook: "async_post_call_success_hook" as const,
+    defenseLayers: [
+      "Layer-1 Regex (pre_call + post_call)",
+      "Layer-2 NER (Presidio / WangchanBERTa)",
+      "Layer-3 Sliding-Window SSE Buffer (24-char lookbehind) + Audit",
+    ] as const,
+  };
 }
 
 export interface EppBackendState {
@@ -37,7 +69,7 @@ export interface EppBackendState {
 }
 
 export function extractThaiIdCandidates(text: string): string[] {
-  return text.match(THAI_ID_RE) ?? [];
+  return normalizePdpaText(text).match(THAI_ID_RE) ?? [];
 }
 
 export function scoreEppBackend(

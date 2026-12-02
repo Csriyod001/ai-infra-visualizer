@@ -56,6 +56,7 @@ export const useSimulationStore = create<SimulationState>((set) => ({
     m4: "m4-happy-path",
     m5: "m5-inc-2026-1111",
     m6: "m6-perfect-storm",
+    m7: "m7-kueue-borrow-preempt",
   },
   sandboxByChapter: {},
   autoPlayPending: false,

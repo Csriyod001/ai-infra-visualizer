@@ -41,7 +41,7 @@ export function simulateSiamShield(input: SiamShieldStormInput) {
   const batchAccepted = input.batchFlood ? 10 : 3;
   const batchShed429 = input.batchFlood ? 5 : 0;
   const realtimeTtftMs = input.primaryBlackhole ? 640 : 410;
-  const realtimeItlMs = 23.5;
+  const realtimeItlMs = 23.8;
 
   return {
     maskedPrompt: masked,
@@ -54,6 +54,12 @@ export function simulateSiamShield(input: SiamShieldStormInput) {
     failoverTriggered: failover.fallbackTriggered,
     desiredReplicas: keda.desired,
     realtimeTtftMs,
+    steadyStateTtftMs: realtimeTtftMs,
+    transientFailoverTtftRangeMs: input.primaryBlackhole ? ([3100, 3600] as const) : null,
+    chunkedPrefillStepMs: {
+      chunk2048: [260, 380] as const,
+      chunk256: [32, 48] as const,
+    },
     realtimeItlMs,
     realtimeSloPass: realtimeTtftMs < 800 && realtimeItlMs < 30,
   };
@@ -99,7 +105,7 @@ export function computeDodScore(
 
 export interface InterviewCard {
   id: string;
-  module: "M1" | "M2" | "M3" | "M4" | "M5" | "M6";
+  module: "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7";
   q: string;
   a: string;
 }
@@ -136,19 +142,19 @@ export const INTERVIEW_CARDS: readonly InterviewCard[] = [
     id: "m2-q1",
     module: "M2",
     q: "M2-Q1: คำนวณ GQA VRAM สดอย่างไร และเมื่อโมเดลไม่พอดีการ์ด L4 24GB ควรแก้อย่างไร?",
-    a: "VRAM = Weights(P·B_param) + KV(2·L·H_kv·d_head·B_kv·S·C) + Overhead; เช่น Llama-3.1-8B FP16 S=8192 C=32 ใช้ ~52.9 GB เกิน L4 24GB แก้ด้วยการ Quantize เป็น AWQ/FP8, ปรับ --gpu-memory-utilization (0.90-0.92), หรือใช้ TP=2",
+    a: "VRAM = Weights(untied FP16 + quant) + KV(2·L·H_kv·d_head·B_kv·S·C) + Overhead บนหน่วย Pure Binary GiB; เช่น Llama-3.1-8B FP16 S=8192 C=32 ใช้ 49.46 GiB เกิน L4 (22.50 GiB ECC-usable / 24.00 GiB raw) แก้ด้วยการ Quantize เป็น AWQ/FP8, ปรับ --gpu-memory-utilization (0.90-0.92), หรือใช้ TP=2",
   },
   {
     id: "m2-q2",
     module: "M2",
     q: "M2-Q2: ทำไมช่วง Prefill เป็น Compute-bound แต่ Decode เป็น Memory-bandwidth-bound?",
-    a: "Prefill ประมวลผล Prompt ทั้งก้อนพร้อมกันแบบ GEMM จึงใช้ Tensor Core เต็มที่ (Compute-bound) แต่ Decode สร้างทีละ 1 Token ต่อคำขอแบบ GEMV ต้องอ่าน Weights ทั้งก้อนจาก VRAM ทุก Token จึงติด Memory Bandwidth (GB/s)",
+    a: "ตาม Roofline Model ของ NVIDIA L4 Ridge Point = 121 TFLOPS / 300 GB/s ≈ 403 FLOPs/Byte: ช่วง Prefill (GEMM, ~2,048 FLOPs/Byte >> 403) จึงติด Compute-bound แต่ Decode (GEMV ทีละ 1 Token, ~1 FLOP/Byte FP16 หรือ ~4 INT4 << 403) จึงติด Memory Bandwidth; Chatbot 7B–8B คุ้มสุดบน L4 (22.50 GiB ECC-usable, 300 GB/s) หรือ A10G (600 GB/s) ส่วน Long-Context 32k–128k / 70B ใช้ A100 (2,000 GB/s) หรือ H100 (3,350 GB/s)",
   },
   {
     id: "m2-q3",
     module: "M2",
-    q: "M2-Q3: ปัญหา CUDA Context & CUDA Graph Tax เมื่อทำ GPU Time-Slicing คืออะไร และแก้ด้วย flag ใด?",
-    a: "แต่ละ Pod บน Time-Slicing แย่งกันจอง CUDA Context + CUDA Graph (~2.2-2.5 GB/pod) เสี่ยง OOM ข้าม Pod; ต้องเปิด --enforce-eager เพื่อปิด CUDA Graph ลด overhead เหลือ ~0.70 GB/pod (ประหยัด ~1.5 GB/pod)",
+    q: "M2-Q3: ปัญหา CUDA Context & CUDA Graph Tax เมื่อทำ GPU Time-Slicing คืออะไร และต่างจาก MIG / CUDA MPS อย่างไร?",
+    a: "Time-Slicing แยก 4 Linux processes จึงจอง CUDA Context + CUDA Graph ~2.20 GiB/pod (รวม 8.80 GiB); --enforce-eager ปิด CUDA Graph เหลือ ~0.70 GiB/pod (-68.2% คืน 6.00 GiB, แลก ITL ช้าลง 5–15%); เทียบ isolation: Time-Slicing ไม่มี memory/fault isolation, Hardware MIG (A30/A100/H100/B200 ไม่มีบน L4) แยกซิลิคอน 100%, ส่วน CUDA MPS แชร์ fault domain (1 pod พังทำ MPS server ล่มยกการ์ด)",
   },
   {
     id: "m2-q4",
@@ -180,33 +186,33 @@ export const INTERVIEW_CARDS: readonly InterviewCard[] = [
     id: "m3-q3",
     module: "M3",
     q: "M3-Q3: การลด --max-model-len ช่วยเพิ่มขนาด KV-Cache Pool 4 เท่าจริงหรือไม่?",
-    a: "ไม่จริง! --max-model-len แค่จำกัดความยาวสูงสุดต่อคำขอ; KV-Cache Pool เพิ่ม >3-4× (3.36 → 16.00 GB = 4.76×) มาจาก Quantization (BF16 → INT4 AWQ/FP8) ร่วมกับ --gpu-memory-utilization 0.92 เท่านั้น",
+    a: "ไม่จริง! --max-model-len แค่จำกัดความยาวสูงสุดต่อคำขอ; KV-Cache Pool เพิ่ม 4.41× (3.135 GiB / 58,700 tok → 13.82 GiB / 258,773 tok) มาจาก Quantization (BF16 14.19 GiB → INT4 AWQ real untied 5.22 GiB หรือ FP8 ~8.11 GiB) ร่วมกับ --gpu-memory-utilization 0.92 เท่านั้น",
   },
   {
     id: "m3-q4",
     module: "M3",
     q: "M3-Q4: จูน Unified Chunked Prefill (--max-num-batched-tokens) อย่างไรเพื่อสมดุล TTFT กับ ITL?",
-    a: "ค่าใหญ่เกินไป (เช่น 8192+) ทำให้ Prefill ยาวขวาง Decode จน ITL พุ่ง; ค่าเล็กเกินไปทำให้ TTFT ของ Prompt ยาวช้าลง ค่าสมดุลสำหรับ L4 (24GB) เช่น 2048 ช่วยคุม p95 ITL < 30ms แม้มีโหลดผสม",
+    a: "ค่าใหญ่เกินไป (เช่น 2048 บน L4 ใช้ T_step(2048) ~260-380ms) อาจทำให้ ITL ของ Realtime กระตุกเมื่อรับงาน Batch ผสม; ใน Shared Pool ลดเป็น 256-512 (T_step ~32-48ms) หรือใช้ 2048 เฉพาะ Off-peak / แยก Dedicated Batch / Disaggregated PD เพื่อคุม ITL p95 23.8ms (<30ms)",
   },
   {
     id: "m3-q5",
     module: "M3",
     q: "M3-Q5: วิเคราะห์ Unit Economics ของ vLLM Self-Hosted vs Managed API ($0.60/1M tokens)?",
-    a: "บน L4 Spot ($0.85/hr, 1,450 tok/s peak) จุดคุ้มทุน Break-even อยู่ที่ 27.1% utilization; ที่ 50% utilization ต้นทุนเหลือ $0.33/1M tokens ประหยัดกว่า Managed API ถึง 45.7%",
+    a: "บน 1× L4 Spot ($0.85/hr, 1,450 eff tok/s) จุดคุ้มทุน Break-even อยู่ที่ 27.1% (ที่ 50% util = $0.33/1M ประหยัด 45.7%); ส่วน 2× L4 HA ($1.70/hr) Break-even 54.3% โดยต้องบวก Platform TCO +15-25% เทียบกับ API serverless ปี 2026 ($0.05-$0.20/1M) จึงเน้นจุดแข็ง PDPA/sovereignty + sustained volume",
   },
   {
     id: "m3-q6",
     module: "M3",
     q: "M3-Q6 (2026 Extension): Disaggregated Prefill-Decode (PD) คืออะไร และ Quantization ต้องผ่าน Eval Gate ใด?",
-    a: "PD Disaggregation แยก Node สำหรับ Prefill (Compute-bound) ออกจาก Decode (BW-bound) ไม่ให้ Prefill กวน ITL; และทุกครั้งที่ Quantize (AWQ/FP8) ต้องรัน Thai/JSON Eval Gate เทียบ BF16 baseline เสมอ",
+    a: "Disaggregated PD แยก Prefill Pool (Compute-bound) กับ Decode Pool (ITL < 25ms) ส่งต่อ KV-Cache ผ่าน RDMA/NIXL: Prompt 32k (32,768 × 56 KiB = 1.75 GiB ≈ 1.88 GB) บน 10GbE (1.25 GB/s) ใช้ ~1.4–1.5s พัง TTFT จึงต้องใช้ 400GbE RDMA (50 GB/s → ~35–38 ms); และต้องรัน eval_thai_quality.py เทียบ INT4-AWQ (5.22 GiB, ITL 23.8ms) vs Native FP8 (~8.11 GiB, 28 KiB/tok KV, ITL 29.2ms, dynamic E4M3 >=99% BF16)",
   },
 
   // M4 (4 cards)
   {
     id: "m4-q1",
     module: "M4",
-    q: "M4-Q1: ทำไม Round-Robin ถึงล้มเหลวกับ LLM และ K8s GAIE v1 Endpoint Picker (EPP) แก้อย่างไร?",
-    a: "Round-Robin ไม่สน KV-Cache และ Prefix Locality ทำให้ Cache miss ซ้ำซ้อน; EPP คำนวณคะแนน S(i) = 2.0·HitRatio - 3.0·(Q/32) - 2.5·KV% เพื่อส่งคำขอไปยัง Pod ที่มี prefix cache ร้อนและคิวว่างที่สุด พร้อมตัด Sheddable 429 เมื่อ KV >= 85%",
+    q: "M4-Q1: ทำไม Round-Robin ถึงล้มเหลวกับ LLM และ K8s GAIE v1.0.0 Endpoint Picker (EPP) แก้อย่างไร?",
+    a: "Round-Robin ไม่สน KV-Cache และ Prefix Locality; GAIE v1.0.0 ใช้ InferencePool (v1) + InferenceObjective (v1alpha2, spec.poolRef, header x-gateway-inference-objective) + EPP คำนวณ S(i) = 2.0·HitRatio - 3.0·(Q/32) - 2.5·KV% ผ่าน ai-inference-gateway:8080/v1 (~1-2ms hop) พร้อมตัด Sheddable 429 เมื่อ KV >= 85%",
   },
   {
     id: "m4-q2",
@@ -224,7 +230,7 @@ export const INTERVIEW_CARDS: readonly InterviewCard[] = [
     id: "m4-q4",
     module: "M4",
     q: "M4-Q4: ทำไมต้องทำ PDPA Masking (Modulo-11) ใน Pre-Call Hook ก่อนเข้า Redis Cache?",
-    a: "ป้องกันเลขบัตรประชาชน 13 หลักและเบอร์โทรหลุดลง Redis Exact Cache ข้ามผู้เช่าหรือส่งออกไปยัง LLM โดย Mask เป็น <THAI_ID_REDACTED> / <THAI_PHONE_REDACTED> ก่อนสร้าง cache key (OWASP LLM Top 10 2025)",
+    a: "ใช้ Layer-1 Regex (NFKC, ลบ zero-width, แปลงเลขไทย ๐-๙, (?<!\\d)...(?!\\d) จับอักษรไทยติดกัน) ทั้ง pre_call และ post_call ซ้อนด้วย Layer-2 NER + Layer-3 SSE buffer เพื่อกัน PII หลุดลง Redis หรือโมเดล",
   },
 
   // M5 (5 cards)
@@ -264,7 +270,7 @@ export const INTERVIEW_CARDS: readonly InterviewCard[] = [
     id: "m6-q1",
     module: "M6",
     q: "M6-Q1: SiamShield AI แยก tier-realtime กับ tier-batch บนการ์ด L4 ร่วมกันอย่างไรไม่ให้ Batch กวน Realtime?",
-    a: "ใช้ Priority-Shaped Shared Pool: LiteLLM จำกัดโควตา Batch, EPP ตัด Sheddable Batch (429) ทันทีเมื่อ KV >= 85%, และเปิด Chunked Prefill (2048) หั่นงาน Batch ทำให้ Realtime คุม p95 TTFT < 800ms และ ITL < 30ms",
+    a: "ใช้ Priority-Shaped Shared Pool: LiteLLM จำกัดโควตา Batch, EPP ตัด Sheddable Batch (429) เมื่อ KV >= 85%, และคุม Chunked Prefill 256-512 (ลด T_step จาก 260-380ms เหลือ 32-48ms) ทำให้ Realtime คง steady-state TTFT 640.0 ms (<800ms) และ ITL 23.8 ms (<30ms)",
   },
   {
     id: "m6-q2",
@@ -289,5 +295,37 @@ export const INTERVIEW_CARDS: readonly InterviewCard[] = [
     module: "M6",
     q: "M6-Q5: วิเคราะห์ FinOps เมื่อขยายระบบ SiamShield จาก 2 GPUs ไปสู่ 20 GPUs?",
     a: "ใช้ Base Capacity (เช่น 8-12 GPUs สำหรับ baseline 24h) ด้วย Reserved Instance ลดต้นทุนต่อชั่วโมง + Burst Capacity ด้วย Spot/Preemptible + Multi-AZ Failover โดยยังคง Break-even ต่ำกว่า API ($0.33 vs $0.60/1M) และคุม Burn Rate 14.4×",
+  },
+
+  // M7 (5 cards)
+  {
+    id: "m7-q1",
+    module: "M7",
+    q: "M7-Q1: ทำไม Default kube-scheduler ถึงเกิด Deadlock กับ Multi-Node Training และ Kueue แก้อย่างไร?",
+    a: "Default kube-scheduler จัดตารางแบบ Pod-by-Pod ทำให้ 2 งานแย่ง GPU กันเองจนเกิด Resource Deadlock; Kueue บังคับ spec.suspend: true + Gang Admission (JobSet/PodGroup minAvailable) + waitForPodsReady.timeout (เช่น 5m) และใน Container ต้องรัน exec python3 เป็น PID 1 เขียน atomic os.replace() ลง Persistent PVC แล้วออกด้วย sys.exit(143) เพื่อ Requeue",
+  },
+  {
+    id: "m7-q2",
+    module: "M7",
+    q: "M7-Q2: การตั้ง borrowingLimit, lendingLimit และ reclaimWithinCohort: Any สำคัญอย่างไรในคลัสเตอร์หลายทีม?",
+    a: "ใน gpu-shared-cohort (6 GPUs) training-team-cq (Nominal 4, lendingLimit: 4, Prio 1000) และ research-team-cq (Nominal 2, borrowingLimit: 4, Prio 100) ทำให้ทีมวิจัยยืมใช้ได้ถึง 6/6 GPUs (ดัน Util 33% → 67%–100%); และ reclaimWithinCohort: Any ทวงคืน GPU ให้ Prio 1000 ภายใน <15s โดยส่ง SIGTERM (grace 60s) ให้เซฟ PVC + exit 143 ลด Wasted Compute เหลือ <5%",
+  },
+  {
+    id: "m7-q3",
+    module: "M7",
+    q: "M7-Q3: Kubernetes DRA (resource.k8s.io/v1 GA / v1beta1) เหนือกว่า NVIDIA Device Plugin Time-Slicing อย่างไร?",
+    a: "Device Plugin มอง GPU เป็นเลขจำนวนเต็มทื่อๆ (nvidia.com/gpu: 4) กรอง Spec ต่อ Job ไม่ได้; DRA (v1beta1 ใน K8s 1.31–1.33, v1 GA ใน 1.34+) ใช้ DeviceClass + ResourceClaimTemplate เขียน CEL device.capacity[\"gpu.nvidia.com\"].memory.compareTo(quantity(\"20Gi\")) >= 0 และส่งค่าอุปกรณ์เข้า Container Runtime ผ่าน CDI อย่างปลอดภัยโดยไม่ต้องใช้ Privileged Container",
+  },
+  {
+    id: "m7-q4",
+    module: "M7",
+    q: "M7-Q4: ทำไมการฝึก Slurm (sinfo, sbatch, scontrol) จึงยังจำเป็นสำหรับ AI Infra Engineer ในยุค Kubernetes?",
+    a: "คลัสเตอร์ Pre-Training 1,000+ GPUs และ Neocloud ยังใช้ Slurm เพราะ Scheduler overhead ต่ำมาก, Topology-aware NVLink/InfiniBand แม่นยำ และ Fairshare/slurmdbd เสถียร; องค์กรสมัยใหม่ใช้ Hybrid / Slurm-on-K8s (Slinky/MultiKueue) รองรับ srun, #SBATCH --requeue --signal=B:TERM@30, และ scontrol update NodeName=c1 State=DRAIN Reason=\"GPU Xid 79\"",
+  },
+  {
+    id: "m7-q5",
+    module: "M7",
+    q: "M7-Q5: หาก Effective Goodput ตกเหลือ 66.51% ทั้งที่ GPU ไม่ได้ช้าลง จะจูนค่าใด และลด T_ckpt อย่างไร?",
+    a: "คำนวณ Young-Daly T_opt = sqrt(2 * T_ckpt * MTBF): ที่ T_ckpt=5m, MTBF=24h (1,440m) ค่า T_opt = 120 นาที (Goodput 92.31% เทียบกับเซฟถี่ทุก 10m ที่ได้ 66.51%); หาก MTBF ต่ำใช้ Async Checkpoint Host-RAM Double-Buffering โดยเผื่อ Host RAM Headroom >= 1.5×–2× (เช่น 70B AdamW Persisted Checkpoint ใช้ 0.84 TB จาก 12 B/param) เพื่อกัน Host OOM-Kill",
   },
 ];

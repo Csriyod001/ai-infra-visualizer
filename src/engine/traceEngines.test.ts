@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MODULE_TOPOLOGIES } from "@/components/visualizer/moduleTopologies";
+import { getSectionPresetSuggestion } from "@/lib/sectionPresets";
 import { calculateRamBudget } from "./m0RamBudget";
 import { M0_SCENARIOS, buildM0TraceSession } from "./m0Trace";
 import { computeProbes, computeQueueMetrics } from "./m1Queue";
@@ -13,13 +16,15 @@ import { calculateKedaDesiredReplicas, computeBurnRate } from "./m5Observability
 import { M5_SCENARIOS, buildM5TraceSession } from "./m5Trace";
 import { simulateSiamShield } from "./m6Siamshield";
 import { M6_SCENARIOS, buildM6TraceSession } from "./m6Trace";
+import { evaluateDraSelector, simulateKueueCohort } from "./m7Training";
+import { M7_SCENARIOS, buildM7TraceSession } from "./m7Trace";
 import { buildChapterTraceSession, getChapterScenarios, hasChapterTrace } from "./traceRegistry";
 import { materializeGraphStateAtStep } from "./traceSchema";
 import { calculateVramSizing, MODEL_CATALOG } from "./vram";
 
 describe("Packet Tracer M4 & M6 trace engines parity", () => {
-  it("builds all 7 M4 scenarios with handbook codeRefs, Thai narration, and engine parity", () => {
-    expect(M4_SCENARIOS).toHaveLength(7);
+  it("builds all 8 M4 scenarios with handbook codeRefs, Thai narration, and engine parity", () => {
+    expect(M4_SCENARIOS).toHaveLength(8);
 
     for (const sc of M4_SCENARIOS) {
       const session = buildM4TraceSession(sc.id);
@@ -130,14 +135,38 @@ describe("Packet Tracer M4 & M6 trace engines parity", () => {
 });
 
 describe("Packet Tracer Round 2: M0, M1, M2, M3, M5 parity, spawns, and sandbox", () => {
-  it("registers all 7 chapters M0-M6 in traceRegistry", () => {
-    for (const ch of ["m0", "m1", "m2", "m3", "m4", "m5", "m6"]) {
+  it("registers all 8 chapters M0-M7 in traceRegistry", () => {
+    for (const ch of ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"]) {
       expect(hasChapterTrace(ch)).toBe(true);
       expect(getChapterScenarios(ch).length).toBeGreaterThanOrEqual(2);
       const sess = buildChapterTraceSession(ch);
       expect(sess).not.toBeNull();
       expect(sess!.events.length).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it("M7 traces match Kueue Cohort, DRA v1 CEL, and Slurm Requeue parity with handbook codeRefs", () => {
+    expect(M7_SCENARIOS).toHaveLength(3);
+    const kueueSess = buildM7TraceSession("m7-kueue-borrow-preempt");
+    const borrowed = simulateKueueCohort({ trainingDemandGpus: 0, researchDemandGpus: 6 });
+    expect(kueueSess.events[0].pdu?.after).toMatchObject({
+      researchAllocated: borrowed.researchAllocated,
+      utilizationPct: 100,
+    });
+    expect(kueueSess.events[2].pdu?.after).toMatchObject({ exitCode: 143 });
+    expect(kueueSess.events[0].codeRef?.file).toMatch(/^\.\.\/handbook\/labs\/m7-cluster-training\//);
+
+    const draSess = buildM7TraceSession("m7-dra-cel-select");
+    const dra = evaluateDraSelector({
+      minMemoryGi: 20,
+      driverFilter: "gpu.nvidia.com",
+      requireMig: false,
+      apiVersion: "resource.k8s.io/v1",
+    });
+    expect(draSess.events[1].pdu?.after).toMatchObject({
+      matchedCount: dra.matchedCount,
+      boundDevice: "NVIDIA L4",
+    });
   });
 
   it("M0 traces match calculateRamBudget (6.36 GB safe vs 25.2 GB OOM) and preserve 4 Step-0 nodes", () => {
@@ -181,28 +210,28 @@ describe("Packet Tracer Round 2: M0, M1, M2, M3, M5 parity, spawns, and sandbox"
 
     const tsOff = buildM2TraceSession("m2-timeslicing-eager", { enforceEager: false, numReplicas: 4 });
     const tsOn = buildM2TraceSession("m2-timeslicing-eager", { enforceEager: true, numReplicas: 4 });
-    const vOff = calculateVramSizing(MODEL_CATALOG["Qwen/Qwen2.5-3B-Instruct"], {
-      weightPrecision: "int4_awq",
-      kvPrecision: "fp8",
+    const vOff = calculateVramSizing(MODEL_CATALOG["Qwen/Qwen2.5-0.5B-Instruct"], {
+      weightPrecision: "bf16",
+      kvPrecision: "fp16",
       seqLen: 2048,
       concurrentSeqs: 8,
-      gpuVramGb: 24,
-      gpuMemoryUtilization: 0.92,
+      gpuVramGib: 22.5,
+      gpuMemoryUtilization: 0.8,
       numReplicas: 4,
       enforceEager: false,
     });
-    const vOn = calculateVramSizing(MODEL_CATALOG["Qwen/Qwen2.5-3B-Instruct"], {
-      weightPrecision: "int4_awq",
-      kvPrecision: "fp8",
+    const vOn = calculateVramSizing(MODEL_CATALOG["Qwen/Qwen2.5-0.5B-Instruct"], {
+      weightPrecision: "bf16",
+      kvPrecision: "fp16",
       seqLen: 2048,
       concurrentSeqs: 8,
-      gpuVramGb: 24,
-      gpuMemoryUtilization: 0.92,
+      gpuVramGib: 22.5,
+      gpuMemoryUtilization: 0.8,
       numReplicas: 4,
       enforceEager: true,
     });
-    expect(tsOff.events[0].pdu?.after).toMatchObject({ overheadGb: vOff.overheadGb, totalVramGb: vOff.totalVramGb });
-    expect(tsOn.events[0].pdu?.after).toMatchObject({ overheadGb: vOn.overheadGb, totalVramGb: vOn.totalVramGb });
+    expect(tsOff.events[0].pdu?.after).toMatchObject({ overheadGib: vOff.overheadGib, totalVramGib: vOff.totalVramGib });
+    expect(tsOn.events[0].pdu?.after).toMatchObject({ overheadGib: vOn.overheadGib, totalVramGib: vOn.totalVramGib });
 
     const prio = buildM2TraceSession("m2-priority-preemption");
     expect(materializeGraphStateAtStep(base.nodes, base.edges, prio.events, 0).nodes).toHaveLength(4);
@@ -214,14 +243,14 @@ describe("Packet Tracer Round 2: M0, M1, M2, M3, M5 parity, spawns, and sandbox"
 
     const cfgA = buildM3TraceSession("m3-config-a-recompute");
     const paVec = simulatePagedAttention({ totalBlocks: 16, activeSeqs: 20, sharedPrefixBlocks: 8, uniqueBlocksPerSeq: 2, enableApc: false });
-    const econA = computeUnitEconomics({ gpuHourlyUsd: 0.85, peakTps: 420, utilizationPct: 50, apiPricePer1M: 0.6 });
+    const econA = computeUnitEconomics({ gpuHourlyUsd: 0.85, peakTps: 225, utilizationPct: 50, apiPricePer1M: 0.6 });
     expect(cfgA.events[1].pdu?.after).toMatchObject({ preemptions: paVec.preemptions });
     expect(cfgA.events[2].pdu?.after).toMatchObject({ breakEvenPct: econA.breakEvenPct });
 
     const cfgC = buildM3TraceSession("m3-config-c-awq");
-    const kvC = computeKvPool({ vramGb: 24, gpuUtil: 0.92, weightsGb: 4.42, overheadGb: 1.66, kvBytesPerToken: 57344 });
+    const kvC = computeKvPool({ vramGib: 22.5, gpuUtil: 0.92, weightsGib: 5.22, overheadGib: 1.66, kvBytesPerToken: 57344 });
     const econC = computeUnitEconomics({ gpuHourlyUsd: 0.85, peakTps: 1450, utilizationPct: 50, apiPricePer1M: 0.6 });
-    expect(cfgC.events[0].pdu?.after).toMatchObject({ kvPoolGb: kvC.kvPoolGb });
+    expect(cfgC.events[0].pdu?.after).toMatchObject({ kvPoolGib: kvC.kvPoolGib });
     expect(cfgC.events[2].pdu?.after).toMatchObject({ costPer1M: econC.costPer1M, breakEvenPct: econC.breakEvenPct });
 
     const cleanHash = computePrefixHashChain(false);
@@ -238,7 +267,7 @@ describe("Packet Tracer Round 2: M0, M1, M2, M3, M5 parity, spawns, and sandbox"
   });
 
   it("M5 INC-2026-1111 matches Burn Rate 14.4x, KEDA desired=3, spawns vllm-primary-2/3 + PVC on Step 3, and resets to 5", () => {
-    expect(M5_SCENARIOS).toHaveLength(5);
+    expect(M5_SCENARIOS).toHaveLength(6);
     const base = MODULE_TOPOLOGIES.m5;
 
     const br = buildM5TraceSession("m5-burn-rate");
@@ -260,5 +289,63 @@ describe("Packet Tracer Round 2: M0, M1, M2, M3, M5 parity, spawns, and sandbox"
 
     const reset0 = materializeGraphStateAtStep(base.nodes, base.edges, inc.events, 0);
     expect(reset0.nodes).toHaveLength(5);
+  });
+
+  it("enforces 100% topology edge match, existing codeRef.file paths, Pure Binary GiB copy, and Wave 10 trace scenarios across M0–M7", () => {
+    const projectRoot = path.resolve(import.meta.dirname, "../..");
+    const modules = ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"] as const;
+
+    for (const ch of modules) {
+      const topo = MODULE_TOPOLOGIES[ch];
+      const baseEdges = new Set<string>();
+      for (const e of topo.edges) {
+        baseEdges.add(`${e.source}->${e.target}`);
+        baseEdges.add(`${e.target}->${e.source}`);
+      }
+
+      for (const sc of getChapterScenarios(ch)) {
+        const sess = buildChapterTraceSession(ch, sc.id);
+        expect(sess).not.toBeNull();
+        const dynamicEdges = new Set<string>(baseEdges);
+        for (const ev of sess!.events) {
+          for (const se of ev.graphPatch?.spawnEdges ?? []) {
+            dynamicEdges.add(`${se.source}->${se.target}`);
+            dynamicEdges.add(`${se.target}->${se.source}`);
+          }
+          expect(
+            dynamicEdges.has(`${ev.fromNode}->${ev.toNode}`),
+            `${ch}/${sc.id} step ${ev.step} missing edge ${ev.fromNode}->${ev.toNode}`,
+          ).toBe(true);
+
+          if (ev.codeRef?.file) {
+            const resolved = path.resolve(projectRoot, ev.codeRef.file);
+            expect(
+              fs.existsSync(resolved),
+              `${ch}/${sc.id} step ${ev.step} broken codeRef.file: ${ev.codeRef.file}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+
+    // Pure Binary GiB Guard
+    expect(JSON.stringify(MODULE_TOPOLOGIES)).not.toContain("L4 24GB");
+    expect(getSectionPresetSuggestion("m2", "time-slicing")?.description).not.toContain("6GB");
+    expect(getSectionPresetSuggestion("m2", "awq")?.description).not.toContain("24GB");
+
+    // Wave 10 new/updated trace scenarios
+    const m4Obf = buildM4TraceSession("m4-post-call-obfuscated");
+    expect(m4Obf.events).toHaveLength(3);
+    expect(m4Obf.events[2].pdu?.after).toMatchObject({ redactions: 1 });
+
+    const m5Hw = buildM5TraceSession("m5-dcgm-hw-faults");
+    expect(m5Hw.events).toHaveLength(2);
+    expect(m5Hw.events[1].pdu?.after).toMatchObject({ firingCount: 3 });
+
+    const m3A = buildM3TraceSession("m3-config-a-recompute");
+    expect(m3A.events[0].pdu?.after).toMatchObject({ c1ItlMs: 55.5, c1SlaPass: false });
+
+    const m3C = buildM3TraceSession("m3-config-c-awq");
+    expect(m3C.events[2].pdu?.after).toMatchObject({ ha2xL4BreakEvenPct: 54.3 });
   });
 });

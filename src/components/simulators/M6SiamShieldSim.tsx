@@ -16,8 +16,8 @@ import {
 } from "@/engine/m6Siamshield";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
-type ModuleFilter = "ALL" | "M1" | "M2" | "M3" | "M4" | "M5" | "M6";
-const MODULE_FILTERS: ModuleFilter[] = ["ALL", "M1", "M2", "M3", "M4", "M5", "M6"];
+type ModuleFilter = "ALL" | "M1" | "M2" | "M3" | "M4" | "M5" | "M6" | "M7";
+const MODULE_FILTERS: ModuleFilter[] = ["ALL", "M1", "M2", "M3", "M4", "M5", "M6", "M7"];
 
 export function M6SiamShieldSim() {
   const simPreset = useHandbookStore((s) => s.simPreset);
@@ -77,9 +77,9 @@ export function M6SiamShieldSim() {
       {/* 1. Persistent Top Summary Strip */}
       <MetricStrip data-testid="m6-storm-telemetry" className="grid-cols-2 sm:grid-cols-5">
         <MetricCell
-          label="Realtime TTFT"
-          value={`${sim.realtimeTtftMs} ms`}
-          sublabel="< 800 ms"
+          label="Steady-State TTFT"
+          value={`${sim.steadyStateTtftMs.toFixed(1)} ms`}
+          sublabel="< 800 ms steady"
           tone="emerald"
         />
         <MetricCell label="PII Leaks" value={`${sim.piiLeaks} Leaks`} tone="emerald" />
@@ -127,7 +127,7 @@ export function M6SiamShieldSim() {
             data-testid="m6-tab-cards"
             className="min-h-10 text-xs sm:min-h-8"
           >
-            29 Flashcards
+            {INTERVIEW_CARDS.length} Flashcards
           </TabsTrigger>
         </TabsList>
 
@@ -194,6 +194,31 @@ export function M6SiamShieldSim() {
               Masked: <span className="text-foreground">{sim.maskedPrompt}</span>
             </div>
           </div>
+
+          <StatusBanner
+            tone={sim.transientFailoverTtftRangeMs ? "amber" : "cyan"}
+            data-testid="m6-failover-split"
+            className="font-mono text-[11px] leading-relaxed tabular-nums"
+          >
+            {sim.transientFailoverTtftRangeMs
+              ? `Rule 10 Failover Split: Transient Failover TTFT ~3.1–3.6s (3.0s stream_timeout + secondary prefill) vs Post-Failover Steady-State ${sim.steadyStateTtftMs.toFixed(1)} ms (ITL ${sim.realtimeItlMs} ms)`
+              : `Rule 10 Baseline: Steady-State TTFT ${sim.steadyStateTtftMs.toFixed(1)} ms (ITL ${sim.realtimeItlMs} ms) · Transient failover (~3.1–3.6s) เกิดเฉพาะคำขอที่กระทบ Primary Blackhole`}
+          </StatusBanner>
+
+          <MetricStrip data-testid="m6-tstep-physics" className="grid-cols-1 sm:grid-cols-2">
+            <MetricCell
+              label="T_step(2048) L4 121 TFLOPS"
+              value={`~${sim.chunkedPrefillStepMs.chunk2048[0]}–${sim.chunkedPrefillStepMs.chunk2048[1]} ms`}
+              sublabel="Mixed Batch อาจทำ ITL spike (>30ms)"
+              tone="amber"
+            />
+            <MetricCell
+              label="T_step(256) Shared-Pool"
+              value={`~${sim.chunkedPrefillStepMs.chunk256[0]}–${sim.chunkedPrefillStepMs.chunk256[1]} ms`}
+              sublabel="คุม ITL p95 < 30 ms (หรือแยก Dedicated PD)"
+              tone="emerald"
+            />
+          </MetricStrip>
         </TabsContent>
 
         {/* Tab 2: 5-DoD Self-Grader */}

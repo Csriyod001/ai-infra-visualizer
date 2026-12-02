@@ -29,15 +29,30 @@ export function calculateKedaDesiredReplicas(input: {
   return { desired, t1, t2 };
 }
 
+export const KEDA_SCALING_SPEC = {
+  pollingIntervalSec: 15,
+  cooldownPeriodSec: 120,
+  minReplicaCount: 1,
+  maxReplicaCount: 3,
+  stabilizationWindowSeconds: 300,
+  scaleDownPodsPerMin: 1,
+} as const;
+
 export function evaluatePrometheusAlerts(snapshot: {
   kvCacheUsage: number;
   preemptionsTotal: number;
   ttftP95Ms: number;
+  xidErrors?: number;
+  eccDbeIncrease5m?: number;
+  clockThrottleReasons?: number;
 }): string[] {
   const fired: string[] = [];
   if (snapshot.kvCacheUsage > 0.85) fired.push("VLLMKVCacheSaturationWarning");
   if (snapshot.preemptionsTotal > 0) fired.push("VLLMPreemptionThrashingCritical");
   if (snapshot.ttftP95Ms > 800) fired.push("VLLMHighTTFTBurnRateCritical");
+  if ((snapshot.xidErrors ?? 0) > 0) fired.push("NvidiaGPUXidErrorCritical");
+  if ((snapshot.eccDbeIncrease5m ?? 0) > 0) fired.push("NvidiaGPUECCDoubleBitErrorCritical");
+  if ((snapshot.clockThrottleReasons ?? 0) > 0) fired.push("NvidiaGPUClockThrottleWarning");
   return fired;
 }
 

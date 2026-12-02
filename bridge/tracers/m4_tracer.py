@@ -71,7 +71,7 @@ async def trace_m4(scenario: str, config: Dict[str, Any]) -> Dict[str, Any]:
                     "changedKeys": ["masked_prompt", "redaction_count"],
                 },
                 "graphPatch": {"nodeMetrics": {"gw": {"health": "healthy", "badgeText": f"PDPA x{redactions}"}}},
-                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_text", "lineHint": "L57-L83"},
+                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_text", "lineHint": "L86-L115"},
                 "narrationTh": f"รัน PDPAPIIMasker.mask_text() จริง: ปิดบัง {redactions} รายการ -> '{masked_text}' ก่อนลง Redis Cache",
             },
             {
@@ -142,7 +142,7 @@ async def trace_m4(scenario: str, config: Dict[str, Any]) -> Dict[str, Any]:
                     "changedKeys": ["strict_mode", "failsafe_mode"],
                 },
                 "graphPatch": {"nodeMetrics": {"gw": {"health": "healthy", "badgeText": "MOD-11"}}},
-                "codeRef": {"file": M4_PDPA_FILE, "symbol": "validate_thai_id_checksum", "lineHint": "L42-L55"},
+                "codeRef": {"file": M4_PDPA_FILE, "symbol": "validate_thai_id_checksum", "lineHint": "L71-L83"},
                 "narrationTh": f"ทดสอบ Modulo-11 จริง: {valid_id} -> {v_chk}, {invalid_id} -> {i_chk} (strict={strict_cnt}, fail-safe={failsafe_cnt})",
             }
         ]
@@ -199,8 +199,16 @@ async def trace_m4(scenario: str, config: Dict[str, Any]) -> Dict[str, Any]:
                 "toNode": "epp",
                 "status": "shed_429",
                 "pdu": {
-                    "protocol": "EndpointPickerScorer (threshold=0.85)",
-                    "before": {"primary_kv": 0.91, "secondary_kv": 0.89, "criticality": "Sheddable"},
+                    "protocol": "EndpointPickerScorer (GAIE v1.0.0, threshold=0.85)",
+                    "before": {
+                        "apiVersion": "inference.networking.x-k8s.io/v1alpha2",
+                        "kind": "InferenceObjective",
+                        "spec_poolRef": "vllm-pool",
+                        "header": "x-gateway-inference-objective: batch-summarize",
+                        "primary_kv": 0.91,
+                        "secondary_kv": 0.89,
+                        "criticality": "Sheddable",
+                    },
                     "after": {"shed_error": shed_err, "critical_routed_to": rt_picked.server_id},
                     "changedKeys": ["shed_error", "critical_routed_to"],
                 },
@@ -261,6 +269,75 @@ async def trace_m4(scenario: str, config: Dict[str, Any]) -> Dict[str, Any]:
                 "narrationTh": f"GatewayResilienceRouter สลับไป {resp['routed_backend']} อัตโนมัติ (X-Sim-Fallback-Triggered={resp['headers']['X-Sim-Fallback-Triggered']})",
             },
         ]
+    elif scenario == "m4-post-call-obfuscated":
+        obf_prompt = "เลขบัตร\u200b1100701234561ครับ โทร ๐๘๑-๒๓๔-๕๖๗๘"
+        pre_masked, pre_cnt = PDPAPIIMasker.mask_text(obf_prompt, strict_checksum=False)
+        raw_out = "ผลตรวจสอบลูกค้า 1100701234561 สถานะปกติ"
+        post_masked, post_cnt = PDPAPIIMasker.mask_text(raw_out, strict_checksum=False)
+        events = [
+            {
+                "step": 0,
+                "tMs": 0,
+                "plane": "security",
+                "packetId": "m4-py-obf-pre",
+                "label": f"Pre-Call Obfuscated Mask ({pre_cnt} redacted)",
+                "fromNode": "gw",
+                "toNode": "epp",
+                "status": "ok",
+                "pdu": {
+                    "protocol": "PDPAPIIMasker.mask_text (NFKC + Thai Digits + GAIE v1.0.0)",
+                    "before": {
+                        "raw_prompt": obf_prompt,
+                        "apiVersion": "inference.networking.x-k8s.io/v1alpha2",
+                        "poolRef": "vllm-pool",
+                        "header": "x-gateway-inference-objective: realtime-chat",
+                    },
+                    "after": {"masked_prompt": pre_masked, "redaction_count": pre_cnt},
+                    "changedKeys": ["masked_prompt", "redaction_count"],
+                },
+                "graphPatch": {"nodeMetrics": {"gw": {"health": "healthy", "badgeText": f"PDPA x{pre_cnt}"}}},
+                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_text", "lineHint": "L86-L115"},
+                "narrationTh": f"รัน PDPAPIIMasker.mask_text() จริงบนเลขบัตรติดคำไทย/เลขไทย/zero-width: ปิดบัง {pre_cnt} จุด -> '{pre_masked}'",
+            },
+            {
+                "step": 1,
+                "tMs": 10,
+                "plane": "data",
+                "packetId": "m4-py-obf-raw",
+                "label": "Backend Raw Output",
+                "fromNode": "p1",
+                "toNode": "epp",
+                "status": "failover",
+                "pdu": {
+                    "protocol": "MockVLLMServer Response",
+                    "before": {"backend": primary.server_id},
+                    "after": {"raw_output": raw_out},
+                    "changedKeys": ["raw_output"],
+                },
+                "graphPatch": {"nodeMetrics": {"p1": {"health": "degraded", "badgeText": "RAW PII OUT"}}},
+                "codeRef": {"file": M4_APP_FILE, "symbol": "handle_chat_completion", "lineHint": "L120-L150"},
+                "narrationTh": "Backend ตอบกลับข้อความที่มีเลข 13 หลักติดมาในผลลัพธ์ -> ส่งกลับผ่าน Post-call hook",
+            },
+            {
+                "step": 2,
+                "tMs": 14,
+                "plane": "security",
+                "packetId": "m4-py-obf-post",
+                "label": f"Post-Call Hook ({post_cnt} redacted)",
+                "fromNode": "epp",
+                "toNode": "gw",
+                "status": "ok",
+                "pdu": {
+                    "protocol": "async_post_call_success_hook",
+                    "before": {"raw_output": raw_out},
+                    "after": {"sanitized_output": post_masked, "redaction_count": post_cnt},
+                    "changedKeys": ["sanitized_output", "redaction_count"],
+                },
+                "graphPatch": {"nodeMetrics": {"gw": {"health": "healthy", "badgeText": "POST-CALL SAFE"}}},
+                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_messages", "lineHint": "L118-L159"},
+                "narrationTh": f"Post-call PDPA hook ปิดบัง PII ในคำตอบเป็น '{post_masked}' ({post_cnt} จุด) ก่อนส่งคืนผู้ใช้",
+            },
+        ]
     else:
         # m4-happy-path and fallback
         primary.configure_chaos(kv_cache_usage_perc=0.32, num_requests_waiting=2)
@@ -290,7 +367,7 @@ async def trace_m4(scenario: str, config: Dict[str, Any]) -> Dict[str, Any]:
                     "changedKeys": ["sanitized", "redactions"],
                 },
                 "graphPatch": {"nodeMetrics": {"gw": {"health": "healthy", "badgeText": "PDPA OK"}}},
-                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_messages", "lineHint": "L85-L126"},
+                "codeRef": {"file": M4_PDPA_FILE, "symbol": "mask_messages", "lineHint": "L118-L159"},
                 "narrationTh": f"Pre-call PDPA Guardrail ปิดบัง PII จริง ({resp['headers']['X-Sim-PDPA-Redactions']} รายการ) ก่อนส่งต่อ EPP",
             },
             {

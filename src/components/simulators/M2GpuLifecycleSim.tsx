@@ -8,14 +8,16 @@ import { Select } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { Switch } from "@/components/ui/switch";
-import { MODEL_CATALOG, calculateVramSizing } from "@/engine/vram";
+import { L4_ECC_USABLE_GIB, MODEL_CATALOG, RTX4050_RAW_GIB, calculateVramSizing } from "@/engine/vram";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 const PRESETS = [
-  { id: "llama-fp16", label: "Llama-3.1-8B FP16", modelKey: "meta-llama/Llama-3.1-8B-Instruct", weightPrecision: "fp16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 1.0, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 32 },
-  { id: "qwen-bf16", label: "Qwen2.5-7B BF16", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "bf16", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.85, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 16 },
-  { id: "qwen-awq", label: "Qwen2.5-7B AWQ", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp16", gpuVramGb: 24, gpuMemoryUtilization: 0.92, enforceEager: false, defaultSeqLen: 4096, defaultConcurrency: 32 },
-  { id: "rtx4050", label: "RTX 4050 (3B AWQ)", modelKey: "Qwen/Qwen2.5-3B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp8", gpuVramGb: 6, gpuMemoryUtilization: 0.85, enforceEager: true, defaultSeqLen: 2048, defaultConcurrency: 8 },
+  { id: "llama-fp16", label: "Llama-3.1-8B FP16", modelKey: "meta-llama/Llama-3.1-8B-Instruct", weightPrecision: "fp16", kvPrecision: "fp16", gpuVramGib: L4_ECC_USABLE_GIB, gpuMemoryUtilization: 1.0, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 32, defaultReplicas: 1 },
+  { id: "qwen-bf16", label: "Qwen2.5-7B BF16", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "bf16", kvPrecision: "fp16", gpuVramGib: L4_ECC_USABLE_GIB, gpuMemoryUtilization: 0.85, enforceEager: false, defaultSeqLen: 8192, defaultConcurrency: 16, defaultReplicas: 1 },
+  { id: "qwen-awq", label: "Qwen2.5-7B AWQ", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp16", gpuVramGib: L4_ECC_USABLE_GIB, gpuMemoryUtilization: 0.92, enforceEager: false, defaultSeqLen: 4096, defaultConcurrency: 32, defaultReplicas: 1 },
+  { id: "qwen-fp8", label: "Qwen2.5-7B FP8 W+KV", modelKey: "Qwen/Qwen2.5-7B-Instruct", weightPrecision: "fp8", kvPrecision: "fp8", gpuVramGib: L4_ECC_USABLE_GIB, gpuMemoryUtilization: 0.92, enforceEager: false, defaultSeqLen: 4096, defaultConcurrency: 32, defaultReplicas: 1 },
+  { id: "rtx4050", label: "RTX 4050 (3B AWQ)", modelKey: "Qwen/Qwen2.5-3B-Instruct", weightPrecision: "int4_awq", kvPrecision: "fp8", gpuVramGib: RTX4050_RAW_GIB, gpuMemoryUtilization: 0.85, enforceEager: true, defaultSeqLen: 2048, defaultConcurrency: 8, defaultReplicas: 1 },
+  { id: "time-slice-4x", label: "4× 0.5B Eager (u=0.80)", modelKey: "Qwen/Qwen2.5-0.5B-Instruct", weightPrecision: "bf16", kvPrecision: "fp16", gpuVramGib: L4_ECC_USABLE_GIB, gpuMemoryUtilization: 0.8, enforceEager: true, defaultSeqLen: 2048, defaultConcurrency: 8, defaultReplicas: 4 },
 ] as const;
 
 const LIFECYCLE_PHASES = [
@@ -68,31 +70,40 @@ export function M2GpuLifecycleSim() {
     kvPrecision: preset.kvPrecision,
     seqLen,
     concurrentSeqs: concurrency,
-    gpuVramGb: preset.gpuVramGb,
+    gpuVramGib: preset.gpuVramGib,
     gpuMemoryUtilization: preset.gpuMemoryUtilization,
     numReplicas: replicas,
     enforceEager,
   });
 
-  const usableGb = preset.gpuVramGb * preset.gpuMemoryUtilization;
-  const pct = (v: number) => Math.min(100, (v / preset.gpuVramGb) * 100);
+  const usableGib = preset.gpuVramGib * preset.gpuMemoryUtilization;
+  const pct = (v: number) => Math.min(100, (v / preset.gpuVramGib) * 100);
 
   return (
     <div className="space-y-4">
       {/* 1. GQA VRAM Sizing & Time-Slicing */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
-            GQA VRAM Sizing &amp; Time-Slicing (--enforce-eager)
-          </h3>
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--tone-cyan)]">
+              GQA VRAM Sizing &amp; Time-Slicing (--enforce-eager)
+            </h3>
+            <p className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+              {preset.gpuVramGib === L4_ECC_USABLE_GIB
+                ? "Pure Binary GiB · NVIDIA L4 22.50 GiB ECC-usable (24.00 GiB raw)"
+                : "Pure Binary GiB · RTX 4050 6.00 GiB"}
+            </p>
+          </div>
           <Badge
             tone={res.fitsGpu ? "emerald" : "rose"}
             data-testid="vram-status-badge"
             className="font-mono font-bold tabular-nums"
           >
             {res.fitsGpu
-              ? `FITS GPU (Max C=${res.maxConcurrentSeqsOnGpu})`
-              : `OOM (${res.totalVramGb} > ${usableGb.toFixed(1)} GB)`}
+              ? replicas > 1
+                ? `FITS GPU (Max C=${res.maxConcurrentPerReplica}/rep, ${res.maxConcurrentSeqsOnGpu} total)`
+                : `FITS GPU (Max C=${res.maxConcurrentSeqsOnGpu})`
+              : `OOM (${res.totalVramGib} > ${usableGib.toFixed(2)} GiB)`}
           </Badge>
         </div>
 
@@ -108,7 +119,7 @@ export function M2GpuLifecycleSim() {
                 setPresetId(p.id);
                 setSeqLen(p.defaultSeqLen);
                 setConcurrency(p.defaultConcurrency);
-                setReplicas(1);
+                setReplicas(p.defaultReplicas);
                 setEnforceEager(p.enforceEager);
               }}
               className="h-9 text-xs sm:h-8"
@@ -185,21 +196,21 @@ export function M2GpuLifecycleSim() {
         <div className="space-y-2.5">
           <div
             role="img"
-            aria-label={`VRAM breakdown: Weights ${res.weightsGb} GB, KV-Cache ${res.kvCacheGb} GB, Overhead ${res.overheadGb} GB`}
+            aria-label={`VRAM breakdown: Weights ${res.weightsGib} GiB, KV-Cache ${res.kvCacheGib} GiB, Overhead ${res.overheadGib} GiB`}
             className="flex h-3.5 w-full overflow-hidden rounded-full border border-border bg-secondary"
           >
-            <div style={{ width: `${pct(res.weightsGb)}%` }} className="bg-[var(--tone-cyan)]" />
-            <div style={{ width: `${pct(res.kvCacheGb)}%` }} className="bg-[var(--tone-emerald)]" />
-            <div style={{ width: `${pct(res.overheadGb)}%` }} className="bg-[var(--tone-amber)]" />
+            <div style={{ width: `${pct(res.weightsGib)}%` }} className="bg-[var(--tone-cyan)]" />
+            <div style={{ width: `${pct(res.kvCacheGib)}%` }} className="bg-[var(--tone-emerald)]" />
+            <div style={{ width: `${pct(res.overheadGib)}%` }} className="bg-[var(--tone-amber)]" />
           </div>
 
           <MetricStrip className="grid-cols-2 sm:grid-cols-4">
-            <MetricCell label="Weights" value={`${res.weightsGb} GB`} tone="cyan" />
-            <MetricCell label="KV-Cache" value={`${res.kvCacheGb} GB`} tone="emerald" />
-            <MetricCell label="Overhead" value={`${res.overheadGb} GB`} tone="amber" />
+            <MetricCell label="Weights" value={`${res.weightsGib} GiB`} tone="cyan" />
+            <MetricCell label="KV-Cache" value={`${res.kvCacheGib} GiB`} tone="emerald" />
+            <MetricCell label="Overhead" value={`${res.overheadGib} GiB`} tone="amber" />
             <MetricCell
               label="Total VRAM"
-              value={`${res.totalVramGb} / ${preset.gpuVramGb} GB`}
+              value={`${res.totalVramGib} / ${preset.gpuVramGib} GiB`}
               tone={res.fitsGpu ? "neutral" : "rose"}
             />
           </MetricStrip>

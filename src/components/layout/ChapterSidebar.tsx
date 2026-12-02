@@ -44,7 +44,7 @@ export function ChapterSidebar({ chapterContent, onJumpToHeading }: ChapterSideb
       >
         <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Curriculum (M0–M6)
+            Curriculum (M0–M7)
           </span>
           <Button
             type="button"

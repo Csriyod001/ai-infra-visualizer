@@ -5,9 +5,10 @@ import { M3_SCENARIOS, buildM3TraceSession } from "./m3Trace";
 import { M4_SCENARIOS, buildM4TraceSession } from "./m4Trace";
 import { M5_SCENARIOS, buildM5TraceSession } from "./m5Trace";
 import { M6_SCENARIOS, buildM6TraceSession } from "./m6Trace";
+import { M7_SCENARIOS, buildM7TraceSession } from "./m7Trace";
 import type { SimulationSession, TraceSandboxConfig, TraceScenarioMeta } from "./traceSchema";
 
-const TRACE_CHAPTERS = new Set(["m0", "m1", "m2", "m3", "m4", "m5", "m6"]);
+const TRACE_CHAPTERS = new Set(["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"]);
 
 export function hasChapterTrace(chapterId: string): boolean {
   return TRACE_CHAPTERS.has(chapterId);
@@ -29,6 +30,8 @@ export function getChapterScenarios(chapterId: string): TraceScenarioMeta[] {
       return M5_SCENARIOS;
     case "m6":
       return M6_SCENARIOS;
+    case "m7":
+      return M7_SCENARIOS;
     default:
       return [];
   }
@@ -54,6 +57,8 @@ export function buildChapterTraceSession(
       return buildM5TraceSession(scenarioId ?? M5_SCENARIOS[0].id, sandbox);
     case "m6":
       return buildM6TraceSession(scenarioId ?? M6_SCENARIOS[0].id);
+    case "m7":
+      return buildM7TraceSession(scenarioId ?? M7_SCENARIOS[0].id);
     default:
       return null;
   }

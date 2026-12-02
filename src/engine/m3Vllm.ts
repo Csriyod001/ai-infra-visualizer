@@ -1,23 +1,136 @@
 export interface KvPoolInput {
-  vramGb: number;
+  vramGib: number;
   gpuUtil: number;
-  weightsGb: number;
-  overheadGb: number;
+  weightsGib: number;
+  overheadGib: number;
   kvBytesPerToken: number;
 }
 
-export function computeKvPool(input: KvPoolInput): { kvPoolGb: number; kvTokens: number } {
-  const vramGb = Number.isFinite(input.vramGb) ? Math.max(0, input.vramGb) : 0;
+export function computeKvPool(input: KvPoolInput): { kvPoolGib: number; kvTokens: number } {
+  const vramGib = Number.isFinite(input.vramGib) ? Math.max(0, input.vramGib) : 0;
   const gpuUtil = Number.isFinite(input.gpuUtil) ? Math.min(1, Math.max(0, input.gpuUtil)) : 0;
-  const weightsGb = Number.isFinite(input.weightsGb) ? Math.max(0, input.weightsGb) : 0;
-  const overheadGb = Number.isFinite(input.overheadGb) ? Math.max(0, input.overheadGb) : 0;
-  const kvPoolGb = Math.max(0, vramGb * gpuUtil - weightsGb - overheadGb);
+  const weightsGib = Number.isFinite(input.weightsGib) ? Math.max(0, input.weightsGib) : 0;
+  const overheadGib = Number.isFinite(input.overheadGib) ? Math.max(0, input.overheadGib) : 0;
+  const kvPoolGib = Math.max(0, vramGib * gpuUtil - weightsGib - overheadGib);
   const kvTokens =
     Number.isFinite(input.kvBytesPerToken) && input.kvBytesPerToken > 0
-      ? Math.floor((kvPoolGb * 1024 ** 3) / input.kvBytesPerToken)
+      ? Math.floor((kvPoolGib * 1024 ** 3) / input.kvBytesPerToken)
       : 0;
-  return { kvPoolGb: Math.round(kvPoolGb * 100) / 100, kvTokens };
+  return { kvPoolGib: Math.round(kvPoolGib * 1000) / 1000, kvTokens };
 }
+
+export interface M3RooflineConfig {
+  id: "A" | "B" | "C" | "D";
+  label: string;
+  vramGib: number;
+  gpuUtil: number;
+  weightsGib: number;
+  overheadGib: number;
+  kvBytesPerToken: number;
+  decodeFloorMs: number;
+  c1TtftMs: number;
+  c1ItlMs: number;
+  c1Pass: boolean;
+  c32TtftMs: number;
+  c32ItlMs: number;
+  c32Tps: number;
+  finopsPeakTps: number;
+  c32KvPct: number;
+  totalBlocks: number;
+  defaultApc: boolean;
+}
+
+/** Canonical L4 (300 GB/s GDDR6, 22.50 GiB ECC-usable) configs from run_benchmark_suite.sh */
+export const M3_ROOFLINE_CONFIGS: Record<"A" | "B" | "C" | "D", M3RooflineConfig> = {
+  A: {
+    id: "A",
+    label: "Config A: BF16-NoAPC",
+    vramGib: 22.5,
+    gpuUtil: 0.85,
+    weightsGib: 14.19,
+    overheadGib: 1.8,
+    kvBytesPerToken: 57344,
+    decodeFloorMs: 50.8,
+    c1TtftMs: 310,
+    c1ItlMs: 55.5,
+    c1Pass: false,
+    c32TtftMs: 6120,
+    c32ItlMs: 96.0,
+    c32Tps: 315.0,
+    finopsPeakTps: 225.0,
+    c32KvPct: 100.0,
+    totalBlocks: 16,
+    defaultApc: false,
+  },
+  B: {
+    id: "B",
+    label: "Config B: BF16+APC",
+    vramGib: 22.5,
+    gpuUtil: 0.85,
+    weightsGib: 14.19,
+    overheadGib: 1.8,
+    kvBytesPerToken: 57344,
+    decodeFloorMs: 50.8,
+    c1TtftMs: 310,
+    c1ItlMs: 55.5,
+    c1Pass: false,
+    c32TtftMs: 1420,
+    c32ItlMs: 65.5,
+    c32Tps: 475.0,
+    finopsPeakTps: 475.0,
+    c32KvPct: 24.4,
+    totalBlocks: 16,
+    defaultApc: true,
+  },
+  C: {
+    id: "C",
+    label: "Config C: AWQ+APC+Tune",
+    vramGib: 22.5,
+    gpuUtil: 0.92,
+    weightsGib: 5.22,
+    overheadGib: 1.66,
+    kvBytesPerToken: 57344,
+    decodeFloorMs: 18.67,
+    c1TtftMs: 195,
+    c1ItlMs: 22.0,
+    c1Pass: true,
+    c32TtftMs: 640,
+    c32ItlMs: 23.8,
+    c32Tps: 1450.0,
+    finopsPeakTps: 1450.0,
+    c32KvPct: 5.5,
+    totalBlocks: 64,
+    defaultApc: true,
+  },
+  D: {
+    id: "D",
+    label: "Config D: FP8+FP8KV",
+    vramGib: 22.5,
+    gpuUtil: 0.92,
+    weightsGib: 8.11,
+    overheadGib: 1.66,
+    kvBytesPerToken: 28672,
+    decodeFloorMs: 27.0,
+    c1TtftMs: 220,
+    c1ItlMs: 28.5,
+    c1Pass: true,
+    c32TtftMs: 680,
+    c32ItlMs: 29.2,
+    c32Tps: 1040.0,
+    finopsPeakTps: 1040.0,
+    c32KvPct: 3.3,
+    totalBlocks: 64,
+    defaultApc: true,
+  },
+};
+
+export const M3_FINOPS_CONSTANTS = {
+  singleL4HourlyUsd: 0.85,
+  ha2xL4HourlyUsd: 1.7,
+  managedApiPer1M: 0.6,
+  platformTcoPctRange: [15, 25] as const,
+  serverless2026Range: [0.05, 0.2] as const,
+} as const;
 
 export interface UnitEconInput {
   gpuHourlyUsd: number;
@@ -77,9 +190,6 @@ export function simulatePagedAttention(input: PagedAttentionInput) {
   const kvUsagePct = totalBlocks > 0 ? Math.min(100, Math.round((totalBlocksNeeded / totalBlocks) * 100)) : 0;
   const preemptions = overflow > 0 ? Math.ceil(overflow / Math.max(1, uniqueBlocksPerSeq)) : 0;
 
-  // Only highlight blocks as "shared" when APC is actually enabled; duplicated prefixes
-  // under --no-enable-prefix-caching are unshared per-sequence ("unique") blocks, and
-  // overflowed pools always surface trailing "preempted" (RECOMPUTE) blocks.
   const sharedBlocksDisplay =
     input.enableApc && activeSeqs > 0 ? Math.min(sharedPrefixBlocks, totalBlocks) : 0;
   const preemptedDisplay = overflow > 0 ? Math.min(totalBlocks, Math.min(8, overflow)) : 0;

@@ -29,6 +29,11 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
   const [hfWritable, setHfWritable] = useState(true);
   const [running, setRunning] = useState(true);
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== "undefined"
+      ? (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false)
+      : false,
+  );
 
   useEffect(() => {
     if (!simPreset || simPreset.chapterId !== "m1") return;
@@ -120,13 +125,20 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
   );
 
   useEffect(() => {
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    const onChange = (ev: MediaQueryListEvent) => setPrefersReducedMotion(ev.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     let lastTime = performance.now();
     let accumulator = 0;
     const FIXED_STEP_MS = 1000 / 60;
 
-    if (!running || !isActive || reduced) {
+    if (!running || !isActive || prefersReducedMotion) {
       stepAndRender(false);
       return;
     }
@@ -151,7 +163,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
     stepAndRender(false);
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isActive, running, stepAndRender]);
+  }, [isActive, prefersReducedMotion, running, stepAndRender]);
 
   return (
     <div className="space-y-4">

@@ -65,7 +65,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
       <DialogContent className="top-10 sm:top-16 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="sr-only">
-          <DialogTitle>ค้นหาเนื้อหาในคู่มือ (M0–M6)</DialogTitle>
+          <DialogTitle>ค้นหาเนื้อหาในคู่มือ (M0–M7)</DialogTitle>
           <DialogDescription>
             ค้นหาคำสำคัญ สูตรคณิตศาสตร์ หรือหัวข้อข้ามทุกบทเรียน
           </DialogDescription>
@@ -88,7 +88,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาเนื้อหาในบทที่ 0–6 เช่น PagedAttention, PDPA, KEDA, SiamShield..."
+              placeholder="ค้นหาเนื้อหาในบทที่ 0–7 เช่น PagedAttention, PDPA, KEDA, Kueue, DRA, Slurm..."
               className="pl-9"
             />
           </div>
@@ -97,11 +97,11 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
         <div className="max-h-[60vh] sm:max-h-96 overflow-y-auto p-2">
           {!chapters ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              กำลังโหลดดัชนีค้นหาครบทั้ง 7 บท...
+              กำลังโหลดดัชนีค้นหาครบทั้ง 8 บท...
             </div>
           ) : !query.trim() ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              พิมพ์คำค้นเพื่อค้นหาข้ามทุกบท (M0–M6) — กด{" "}
+              พิมพ์คำค้นเพื่อค้นหาข้ามทุกบท (M0–M7) — กด{" "}
               <kbd className="rounded-[var(--radius-control)] border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground">
                 Esc
               </kbd>{" "}
@@ -142,7 +142,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
 
         <div className="flex items-center justify-between border-t border-border bg-secondary/40 px-4 py-2 text-[11px] text-muted-foreground">
           <span className="font-mono tabular-nums">
-            {query.trim() ? `${results.length} matches` : "M0–M6 Full-Text Index"}
+            {query.trim() ? `${results.length} matches` : "M0–M7 Full-Text Index"}
           </span>
           <span>Esc to close</span>
         </div>

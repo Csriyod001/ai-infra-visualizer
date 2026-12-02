@@ -55,7 +55,7 @@ describe("VisualizerStage tab state preservation (DEF-27)", () => {
     const rtxBtn = await screen.findByTestId("preset-rtx4050");
     fireEvent.click(rtxBtn);
 
-    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=69");
+    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=70");
     expect(document.getElementById("m2-eager-switch")?.getAttribute("data-state")).toBe("checked");
 
     // Switch to Topology tab (Radix Tabs activates on mouseDown/focus/click)
@@ -76,7 +76,7 @@ describe("VisualizerStage tab state preservation (DEF-27)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("stage-simulator-panel").hasAttribute("hidden")).toBe(false);
     });
-    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=69");
+    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=70");
     expect(document.getElementById("m2-eager-switch")?.getAttribute("data-state")).toBe("checked");
   });
 
@@ -136,7 +136,7 @@ describe("VisualizerStage tab state preservation (DEF-27)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("stage-simulator-panel").hasAttribute("hidden")).toBe(false);
     });
-    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=69");
+    expect(screen.getByTestId("vram-status-badge").textContent).toContain("Max C=70");
     expect(document.getElementById("m2-eager-switch")?.getAttribute("data-state")).toBe("checked");
 
     // Switching chapter clears stale simPreset so returning to M2 starts clean instead of re-applying old preset

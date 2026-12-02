@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-const CHAPTERS = ["m0", "m1", "m2", "m3", "m4", "m5", "m6"] as const;
+const CHAPTERS = ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"] as const;
 
-test("QA Matrix 1 & 2: M0-M6 Reader (0 KaTeX errors, all 10 Mermaid SVGs, ToC) & Topology Node Inspector", async ({
+test("QA Matrix 1 & 2: M0-M7 Reader (0 KaTeX errors, all 12 Mermaid SVGs, ToC) & Topology Node Inspector", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -57,13 +57,13 @@ test("QA Matrix 1 & 2: M0-M6 Reader (0 KaTeX errors, all 10 Mermaid SVGs, ToC) &
     await page.getByTestId("stage-tab-simulator").click();
   }
 
-  // All 10 Mermaid diagrams across M0-M6 verified
-  expect(totalMermaidSvgs).toBe(10);
+  // All 12 Mermaid diagrams across M0-M7 verified
+  expect(totalMermaidSvgs).toBe(12);
   expect(failedRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canvas reset, RTX4050 eager, M3 93.7%, M4 invalid checksum, M5 burn rate, M6 batch ratio)", async ({
+test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canvas reset, RTX4050 eager, M3 174.9%/37.8%/54.3%, M4 contiguous PDPA, M5 DCGM fault, M6 batch ratio)", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -103,25 +103,25 @@ test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canva
   await page.getByTestId("chapter-btn-m2").click();
   await page.getByTestId("preset-rtx4050").click();
   await expect(page.locator("#m2-eager-switch")).toHaveAttribute("data-state", "checked");
-  await expect(page.getByTestId("vram-status-badge")).toContainText("Max C=69");
+  await expect(page.getByTestId("vram-status-badge")).toContainText("Max C=70");
   await page.getByTestId("stage-tab-topology").click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 10_000 });
   await page.getByTestId("stage-tab-simulator").click();
   await expect(page.locator("#m2-eager-switch")).toHaveAttribute("data-state", "checked");
-  await expect(page.getByTestId("vram-status-badge")).toContainText("Max C=69");
+  await expect(page.getByTestId("vram-status-badge")).toContainText("Max C=70");
   await page.locator("#m2-eager-switch").click();
   await expect(page.locator("#m2-eager-switch")).toHaveAttribute("data-state", "unchecked");
-  await expect(page.getByTestId("vram-status-badge")).not.toContainText("Max C=69");
+  await expect(page.getByTestId("vram-status-badge")).not.toContainText("Max C=70");
   // K8s chaos switches
   await page.locator("#m2-no-startup").click();
   await page.locator("#m2-zero-surge").click();
   await expect(page.locator("section")).toContainText("CrashLoopBackOff");
   await expect(page.locator("section")).toContainText("Deployment Deadlock");
 
-  // M3: Config A shows 93.7% break-even, 0 shared blocks & 8 preempted blocks; Config C shows 27.1% & 8 shared
+  // M3: Config A shows 174.9% break-even, 0 shared blocks & 8 preempted blocks; Config D shows 37.8%; Config C shows 27.1% & 54.3% HA
   await page.getByTestId("chapter-btn-m3").click();
   await page.getByTestId("m3-config-a").click();
-  await expect(page.getByTestId("m3-breakeven")).toContainText("93.7%");
+  await expect(page.getByTestId("m3-breakeven")).toContainText("174.9%");
   const configABlocks = await page.locator('[aria-label^="Physical KV block grid"]').evaluate((el) => {
     const counts: Record<string, number> = {};
     for (const child of Array.from(el.children)) {
@@ -132,12 +132,18 @@ test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canva
   });
   expect(configABlocks.shared ?? 0).toBe(0);
   expect(configABlocks.preempted ?? 0).toBe(8);
+  await page.getByTestId("m3-config-d").click();
+  await expect(page.getByTestId("m3-breakeven")).toContainText("37.8%");
   await page.getByTestId("m3-config-c").click();
   await expect(page.getByTestId("m3-breakeven")).toContainText("27.1%");
+  await page.getByTestId("m3-ha-toggle").click();
+  await expect(page.getByTestId("m3-breakeven")).toContainText("54.3%");
 
-  // M4: Live Modulo-11 checksum reacts to invalid ID (regression DEF-04)
+  // M4: Live Modulo-11 checksum reacts to invalid ID & contiguous Thai script
   await page.getByTestId("chapter-btn-m4").click();
   await expect(page.getByTestId("m4-checksum-status")).toContainText("Modulo-11: Valid");
+  await page.getByTestId("m4-sample-contiguous").click();
+  await expect(page.getByTestId("m4-pdpa-output")).toContainText("เลขบัตร<THAI_ID_REDACTED>ครับ");
   await page.getByTestId("m4-pdpa-input").fill("ลูกค้า 1-1007-01234-56-9 โทร 081-234-5678");
   await expect(page.getByTestId("m4-checksum-status")).toContainText("Modulo-11: Invalid Checksum");
   await page.locator("#m4-strict-checksum").click();
@@ -146,7 +152,7 @@ test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canva
   await page.locator("#m4-inject-503").click();
   await expect(page.locator("section")).toContainText("vllm-secondary-svc");
 
-  // M5: Burn rate responds dynamically when healthy (regression DEF-09) & DCGM tab switches
+  // M5: Burn rate responds dynamically when healthy, DCGM XID alert fires on toggle
   await page.getByTestId("chapter-btn-m5").click();
   await page.getByRole("tab", { name: /Prefill/i }).click();
   await expect(page.locator("section")).toContainText("0.86");
@@ -158,16 +164,36 @@ test("QA Matrix 2 & 4: All M0-M6 Simulator regression guards (TIGHT badge, Canva
   await page.keyboard.press("Home");
   await expect(page.locator("section")).toContainText("Alerts: NONE");
   await expect(page.locator("section")).toContainText("Burn Rate: 0.5×");
+  await page.getByTestId("m5-fault-xid").click();
+  await expect(page.locator("section")).toContainText("NvidiaGPUXidErrorCritical");
   const timelineSlider = page.getByRole("slider", { name: "INC-2026-1111 incident timeline scrubber" });
   await timelineSlider.focus();
   await page.keyboard.press("End");
   await expect(page.locator("section")).toContainText("SLO Restored");
 
-  // M6: Batch Shed denominator matches baseline (0 / 3) vs Perfect Storm (5 / 15) (regression DEF-09)
+  // M6: Batch Shed denominator matches baseline (0 / 3) vs Perfect Storm (5 / 15) + Rule 10 & T_step(2048)
   await page.getByTestId("chapter-btn-m6").click();
   await expect(page.getByTestId("m6-storm-telemetry")).toContainText("0 / 3");
+  await expect(page.getByTestId("m6-tstep-physics")).toContainText("260–380 ms");
   await page.getByTestId("m6-perfect-storm").click();
   await expect(page.getByTestId("m6-storm-telemetry")).toContainText("5 / 15");
+  await expect(page.getByTestId("m6-failover-split")).toContainText("3.1–3.6s");
+
+  // M7: Kueue Cohort 100% -> Preempt exit 143, DRA 20Gi binds L4, Slurm c1 Drain Xid 79 & Requeue
+  await page.getByTestId("chapter-btn-m7").click();
+  await page.getByTestId("m7-preset-borrow-100").click();
+  await expect(page.getByTestId("m7-summary-strip")).toContainText("100% (6/6)");
+  await page.getByTestId("m7-preset-preempt").click();
+  await expect(page.getByTestId("m7-kueue-outcome")).toContainText("exit 143");
+  await page.getByTestId("m7-tab-dra").click();
+  await page.getByTestId("m7-dra-mem-20").click();
+  await expect(page.getByTestId("m7-dra-results")).toContainText("CDI BOUND");
+  await expect(page.getByTestId("m7-dra-results")).toContainText("REJECTED");
+  await page.getByTestId("m7-tab-slurm").click();
+  await page.getByTestId("m7-slurm-drain").click();
+  await expect(page.getByTestId("m7-slurm-status")).toContainText("GPU Xid 79");
+  await page.getByTestId("m7-slurm-resume").click();
+  await expect(page.getByTestId("m7-summary-strip")).toContainText("RESUMED 4/5");
 
   expect(errors).toEqual([]);
 });
@@ -314,6 +340,35 @@ test("QA Matrix 3, 5 & 6: Global UX (empty search, lazy jump, drag split), WCAG 
   expect(badgeBox).not.toBeNull();
   expect(applyBox!.x + applyBox!.width).toBeLessThanOrEqual(390);
   expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(390);
+
+  expect(errors).toEqual([]);
+});
+
+test("Wave 10 Remediation: M3 Config B, M7 Train Demand=6 & Completed, Search M0-M7, NumericStepper focus ring", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(String(e)));
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.getByTestId("chapter-btn-m3").click();
+  await page.getByTestId("m3-config-b").click();
+  await expect(page.getByTestId("m3-roofline-strip")).toContainText("475 tok/s");
+  await expect(page.getByTestId("m3-breakeven")).toContainText("82.8%");
+
+  await page.getByTestId("chapter-btn-m7").click();
+  const trainInput = page.locator("#m7-train-demand");
+  await expect(trainInput).toHaveAttribute("max", "6");
+  const stepperWrapper = trainInput.locator("..");
+  await expect(stepperWrapper).toHaveClass(/focus-within:ring-2/);
+  await page.getByTestId("m7-tab-slurm").click();
+  await page.getByTestId("m7-slurm-completed").click();
+  await expect(page.getByTestId("m7-summary-strip")).toContainText("DONE 5/5");
+
+  await page.keyboard.press("Control+k");
+  await expect(page.locator('[role="dialog"]')).toContainText("M0–M7");
+  await page.keyboard.press("Escape");
 
   expect(errors).toEqual([]);
 });

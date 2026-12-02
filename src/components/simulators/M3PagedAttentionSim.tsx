@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MetricCell, MetricStrip } from "@/components/ui/metric-strip";
 import { Slider } from "@/components/ui/slider";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { Switch } from "@/components/ui/switch";
-import { computeKvPool, computeUnitEconomics, simulatePagedAttention } from "@/engine/m3Vllm";
+import {
+  M3_FINOPS_CONSTANTS,
+  M3_ROOFLINE_CONFIGS,
+  computeKvPool,
+  computeUnitEconomics,
+  simulatePagedAttention,
+} from "@/engine/m3Vllm";
 import { useHandbookStore } from "@/store/useHandbookStore";
 
 export function M3PagedAttentionSim() {
   const simPreset = useHandbookStore((s) => s.simPreset);
-  const [config, setConfig] = useState<"A" | "C">("C");
+  const [config, setConfig] = useState<"A" | "B" | "C" | "D">("C");
   const [enableApc, setEnableApc] = useState(true);
   const [activeSeqs, setActiveSeqs] = useState(16);
   const [utilPct, setUtilPct] = useState(50);
+  const [haMode, setHaMode] = useState(false);
 
   useEffect(() => {
     if (!simPreset || simPreset.chapterId !== "m3") return;
@@ -20,36 +29,50 @@ export function M3PagedAttentionSim() {
       setConfig("A");
       setEnableApc(false);
       setActiveSeqs(20);
+    } else if (simPreset.presetId === "config-b") {
+      setConfig("B");
+      setEnableApc(true);
+      setActiveSeqs(16);
     } else if (simPreset.presetId === "config-c") {
       setConfig("C");
+      setEnableApc(true);
+      setActiveSeqs(16);
+    } else if (simPreset.presetId === "config-d") {
+      setConfig("D");
       setEnableApc(true);
       setActiveSeqs(16);
     }
   }, [simPreset]);
 
-  const isAwq = config === "C";
-  const totalBlocks = isAwq ? 64 : 16;
+  const cfg = M3_ROOFLINE_CONFIGS[config];
   const kvPool = computeKvPool({
-    vramGb: 24,
-    gpuUtil: isAwq ? 0.92 : 0.85,
-    weightsGb: isAwq ? 4.42 : 15.24,
-    overheadGb: isAwq ? 1.66 : 1.8,
-    kvBytesPerToken: 57344,
+    vramGib: cfg.vramGib,
+    gpuUtil: cfg.gpuUtil,
+    weightsGib: cfg.weightsGib,
+    overheadGib: cfg.overheadGib,
+    kvBytesPerToken: cfg.kvBytesPerToken,
   });
 
   const pa = simulatePagedAttention({
-    totalBlocks,
+    totalBlocks: cfg.totalBlocks,
     activeSeqs,
     sharedPrefixBlocks: 8,
     uniqueBlocksPerSeq: 2,
     enableApc,
   });
 
+  const hourlyCost = haMode ? M3_FINOPS_CONSTANTS.ha2xL4HourlyUsd : M3_FINOPS_CONSTANTS.singleL4HourlyUsd;
   const econ = computeUnitEconomics({
-    gpuHourlyUsd: 0.85,
-    peakTps: isAwq ? 1450 : 420,
+    gpuHourlyUsd: hourlyCost,
+    peakTps: cfg.finopsPeakTps,
     utilizationPct: utilPct,
-    apiPricePer1M: 0.6,
+    apiPricePer1M: M3_FINOPS_CONSTANTS.managedApiPer1M,
+  });
+  const haCompare = computeUnitEconomics({
+    gpuHourlyUsd: M3_FINOPS_CONSTANTS.ha2xL4HourlyUsd,
+    peakTps: cfg.finopsPeakTps,
+    utilizationPct: utilPct,
+    apiPricePer1M: M3_FINOPS_CONSTANTS.managedApiPer1M,
   });
 
   const blockColor = (s: string) =>
@@ -71,8 +94,8 @@ export function M3PagedAttentionSim() {
               PagedAttention 16-Tok KV Blocks &amp; vLLM V1 RECOMPUTE
             </h3>
             <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-              KV Pool: <b className="text-foreground">{kvPool.kvPoolGb.toFixed(2)} GB</b> (~
-              {Math.round(kvPool.kvTokens / 1000)}k tokens) · V1 ใช้ RECOMPUTE (ยกเลิก SWAP แล้ว)
+              KV Pool: <b className="text-foreground">{kvPool.kvPoolGib.toFixed(config === "A" || config === "B" ? 3 : 2)} GiB</b> (
+              {kvPool.kvTokens.toLocaleString("en-US")} tok) · V1 ใช้ RECOMPUTE (ยกเลิก SWAP)
             </p>
           </div>
           <Badge
@@ -84,7 +107,7 @@ export function M3PagedAttentionSim() {
           </Badge>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           <Button
             type="button"
             size="sm"
@@ -101,6 +124,19 @@ export function M3PagedAttentionSim() {
           <Button
             type="button"
             size="sm"
+            variant={config === "B" ? "default" : "outline"}
+            data-testid="m3-config-b"
+            onClick={() => {
+              setConfig("B");
+              setEnableApc(true);
+            }}
+            className="h-9 text-xs font-semibold sm:h-8"
+          >
+            Config B: BF16 + APC
+          </Button>
+          <Button
+            type="button"
+            size="sm"
             variant={config === "C" ? "default" : "outline"}
             data-testid="m3-config-c"
             onClick={() => {
@@ -109,9 +145,46 @@ export function M3PagedAttentionSim() {
             }}
             className="h-9 text-xs font-semibold sm:h-8"
           >
-            Config C: AWQ + util 0.92 + APC (4.76× Pool)
+            Config C: AWQ + util 0.92 + APC (4.41× Pool)
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={config === "D" ? "default" : "outline"}
+            data-testid="m3-config-d"
+            onClick={() => {
+              setConfig("D");
+              setEnableApc(true);
+            }}
+            className="h-9 text-xs font-semibold sm:h-8"
+          >
+            Config D: FP8+FP8KV (2× KV)
           </Button>
         </div>
+
+        {/* L4 300 GB/s Roofline Telemetry */}
+        <MetricStrip data-testid="m3-roofline-strip" className="grid-cols-2 sm:grid-cols-4">
+          <MetricCell
+            label="Decode Floor (300 GB/s)"
+            value={`${cfg.decodeFloorMs} ms/tok`}
+            tone="cyan"
+          />
+          <MetricCell
+            label="C=1 ITL p95"
+            value={`${cfg.c1ItlMs} ms ${cfg.c1Pass ? "PASS" : "FAIL"}`}
+            tone={cfg.c1Pass ? "emerald" : "rose"}
+          />
+          <MetricCell
+            label="C=32 TTFT / ITL"
+            value={`${cfg.c32TtftMs} / ${cfg.c32ItlMs} ms`}
+            tone={cfg.c32ItlMs <= 30 ? "emerald" : "rose"}
+          />
+          <MetricCell
+            label="C=32 Tput & KV"
+            value={`${cfg.c32Tps.toLocaleString("en-US")} tok/s · ${cfg.c32KvPct}%`}
+            tone={cfg.c32KvPct >= 90 ? "rose" : "emerald"}
+          />
+        </MetricStrip>
 
         <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div className="space-y-2">
@@ -149,7 +222,7 @@ export function M3PagedAttentionSim() {
         {/* Physical KV Block Grid */}
         <div
           role="img"
-          aria-label={`Physical KV block grid: ${totalBlocks} blocks, ${pa.kvUsagePct}% used, ${pa.preemptions} preemptions`}
+          aria-label={`Physical KV block grid: ${cfg.totalBlocks} blocks, ${pa.kvUsagePct}% used, ${pa.preemptions} preemptions`}
           className="grid grid-cols-16 gap-1 rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-2.5"
         >
           {pa.blocks.map((st, idx) => (
@@ -176,9 +249,27 @@ export function M3PagedAttentionSim() {
 
       {/* 2. FinOps Unit Economics */}
       <div className="space-y-3 border-t border-border pt-4 text-xs">
-        <h4 className="text-xs font-bold text-foreground">
-          Unit Economics (vs $0.60 / 1M Managed API)
-        </h4>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs font-bold text-foreground">
+            Unit Economics (vs $0.60 / 1M Managed API)
+          </h4>
+          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+            {haMode ? "2× L4 HA ($1.70/hr)" : "1× L4 ($0.85/hr)"} · 2× HA BE:{" "}
+            <b className="text-foreground">{haCompare.breakEvenPct}%</b>
+          </span>
+        </div>
+
+        <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/50 px-3 py-2">
+          <label htmlFor="m3-ha-switch" className="cursor-pointer font-medium text-foreground">
+            2× L4 Warm-Standby HA ($1.70/hr vs $0.85/hr)
+          </label>
+          <Switch
+            id="m3-ha-switch"
+            data-testid="m3-ha-toggle"
+            checked={haMode}
+            onCheckedChange={setHaMode}
+          />
+        </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -220,6 +311,14 @@ export function M3PagedAttentionSim() {
             tone={econ.savingsPct >= 0 ? "emerald" : "rose"}
           />
         </MetricStrip>
+
+        <StatusBanner
+          tone="amber"
+          icon={<Info className="h-3.5 w-3.5" aria-hidden="true" />}
+          className="text-[11px] leading-relaxed"
+        >
+          หมายเหตุ FinOps: บวก Platform TCO เพิ่ม +15–25% (K8s control plane, egress, observability); API 7B แบบ serverless ปี 2026 อยู่ที่ $0.05–$0.20/1M ทำให้ Self-hosted L4 เด่นด้าน PDPA/Sovereignty + sustained volume
+        </StatusBanner>
       </div>
     </div>
   );

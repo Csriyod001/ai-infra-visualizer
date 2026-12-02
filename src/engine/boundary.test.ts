@@ -64,22 +64,22 @@ describe("Simulation engines boundary & edge cases (0, negative, NaN, max, inval
   it("M2 VRAM calculator guards seqLen=0, negative values, and rejects unsupported precision", () => {
     const q7 = MODEL_CATALOG["Qwen/Qwen2.5-7B-Instruct"];
     const zeroSeq = calculateVramSizing(q7, { seqLen: 0, concurrentSeqs: 0, numReplicas: 0 });
-    expect(Number.isFinite(zeroSeq.totalVramGb)).toBe(true);
+    expect(Number.isFinite(zeroSeq.totalVramGib)).toBe(true);
     expect(zeroSeq.maxConcurrentSeqsOnGpu).toBe(0);
     expect(zeroSeq.maxConcurrentPerReplica).toBe(0);
 
-    const negGpu = calculateVramSizing(q7, { gpuVramGb: -10, gpuMemoryUtilization: -0.5, concurrentSeqs: -4 });
+    const negGpu = calculateVramSizing(q7, { gpuVramGib: -10, gpuMemoryUtilization: -0.5, concurrentSeqs: -4 });
     expect(negGpu.fitsGpu).toBe(false);
-    expect(negGpu.kvCacheGb).toBe(0);
+    expect(negGpu.kvCacheGib).toBe(0);
     expect(negGpu.maxConcurrentSeqsOnGpu).toBe(0);
 
     expect(() => computeKvCacheBytesPerToken(q7, "int2_bogus")).toThrow("Unsupported kv_precision");
     expect(() => calculateVramSizing(q7, { weightPrecision: "int2_bogus" })).toThrow("Unsupported weight_precision");
   });
 
-  it("M3 KV pool, PagedAttention, and FinOps handle 0/negative inputs and match Config A 93.7% break-even", () => {
-    const zeroKv = computeKvPool({ vramGb: 0, gpuUtil: 0, weightsGb: 10, overheadGb: 2, kvBytesPerToken: 0 });
-    expect(zeroKv).toEqual({ kvPoolGb: 0, kvTokens: 0 });
+  it("M3 KV pool, PagedAttention, and FinOps handle 0/negative inputs and match Config A 174.9% break-even", () => {
+    const zeroKv = computeKvPool({ vramGib: 0, gpuUtil: 0, weightsGib: 10, overheadGib: 2, kvBytesPerToken: 0 });
+    expect(zeroKv).toEqual({ kvPoolGib: 0, kvTokens: 0 });
 
     const idlePa = simulatePagedAttention({
       totalBlocks: 64,
@@ -102,10 +102,10 @@ describe("Simulation engines boundary & edge cases (0, negative, NaN, max, inval
     expect(zeroBlocks.blocks).toHaveLength(0);
     expect(zeroBlocks.kvUsagePct).toBe(0);
 
-    // Chapter 3 §3.4 Config A canonical peak SLA throughput (420 tok/s -> 93.7% break-even, $1.12/1M @ 50%)
-    const configA = computeUnitEconomics({ gpuHourlyUsd: 0.85, peakTps: 420, utilizationPct: 50, apiPricePer1M: 0.6 });
-    expect(configA.breakEvenPct).toBe(93.7);
-    expect(configA.costPer1M).toBe(1.12);
+    // Chapter 3 Config A C=16 (225 tok/s -> 174.9% break-even, $2.10/1M @ 50%)
+    const configA = computeUnitEconomics({ gpuHourlyUsd: 0.85, peakTps: 225, utilizationPct: 50, apiPricePer1M: 0.6 });
+    expect(configA.breakEvenPct).toBe(174.9);
+    expect(configA.costPer1M).toBe(2.1);
 
     // computeUnitEconomics guards NaN, negative, and 0 values
     const badEcon = computeUnitEconomics({

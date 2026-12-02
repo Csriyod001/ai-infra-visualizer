@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
 @import "katex/dist/katex.min.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -47,14 +47,14 @@
   --muted-foreground: oklch(0.455 0.022 252);
   --accent: oklch(0.915 0.012 248);
   --accent-foreground: oklch(0.185 0.025 258);
-  --primary: oklch(0.505 0.145 232);
+  --primary: oklch(0.455 0.145 232);
   --primary-foreground: oklch(0.990 0.002 248);
   --destructive: oklch(0.500 0.190 18);
   --destructive-foreground: oklch(0.990 0.002 248);
   --border: oklch(0.875 0.012 248);
   --border-strong: oklch(0.765 0.018 248);
   --input: oklch(0.765 0.018 248);
-  --ring: oklch(0.505 0.145 232);
+  --ring: oklch(0.455 0.145 232);
   --radius-control: 6px;
   --radius-container: 10px;
   --radius: 6px;
@@ -66,15 +66,15 @@
   --fg: var(--foreground);
 
   /* WCAG AA Semantic Status Tokens (Light: >= 4.5:1) */
-  --tone-cyan: oklch(0.48 0.14 232);
-  --tone-cyan-bg: oklch(0.48 0.14 232 / 0.10);
-  --tone-cyan-border: oklch(0.48 0.14 232 / 0.32);
+  --tone-cyan: oklch(0.445 0.14 232);
+  --tone-cyan-bg: oklch(0.445 0.14 232 / 0.10);
+  --tone-cyan-border: oklch(0.445 0.14 232 / 0.32);
   --tone-emerald: oklch(0.46 0.13 162);
   --tone-emerald-bg: oklch(0.46 0.13 162 / 0.10);
   --tone-emerald-border: oklch(0.46 0.13 162 / 0.32);
-  --tone-amber: oklch(0.52 0.15 68);
-  --tone-amber-bg: oklch(0.52 0.15 68 / 0.10);
-  --tone-amber-border: oklch(0.52 0.15 68 / 0.32);
+  --tone-amber: oklch(0.455 0.14 68);
+  --tone-amber-bg: oklch(0.455 0.14 68 / 0.10);
+  --tone-amber-border: oklch(0.455 0.14 68 / 0.32);
   --tone-rose: oklch(0.50 0.19 18);
   --tone-rose-bg: oklch(0.50 0.19 18 / 0.10);
   --tone-rose-border: oklch(0.50 0.19 18 / 0.32);

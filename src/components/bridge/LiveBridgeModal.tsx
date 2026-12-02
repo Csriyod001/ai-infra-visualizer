@@ -32,11 +32,13 @@ import { useHandbookStore } from "@/store/useHandbookStore";
 
 interface ParityCheckRow {
   label: string;
-  tsTotalGb: number;
-  pyTotalGb: number;
+  tsTotalGib: number;
+  pyTotalGib: number;
+  tsMaxC: number;
+  pyMaxC: number;
   tsFits: boolean;
   pyFits: boolean;
-  diffGb: number;
+  diffGib: number;
 }
 
 export default function LiveBridgeModal() {
@@ -162,7 +164,7 @@ export default function LiveBridgeModal() {
         kv_precision: "fp16",
         seq_len: 8192,
         concurrent_seqs: 32,
-        gpu_vram_gb: 24,
+        gpu_vram_gib: 22.5,
         gpu_memory_utilization: 1.0,
         num_replicas: 1,
         enforce_eager: false,
@@ -174,10 +176,34 @@ export default function LiveBridgeModal() {
         kv_precision: "fp16",
         seq_len: 4096,
         concurrent_seqs: 32,
-        gpu_vram_gb: 24,
+        gpu_vram_gib: 22.5,
         gpu_memory_utilization: 0.92,
         num_replicas: 1,
         enforce_eager: false,
+      },
+      {
+        label: "Qwen2.5-7B FP8 W+KV (S=4096, C=32)",
+        model_id: "Qwen/Qwen2.5-7B-Instruct",
+        weight_precision: "fp8",
+        kv_precision: "fp8",
+        seq_len: 4096,
+        concurrent_seqs: 32,
+        gpu_vram_gib: 22.5,
+        gpu_memory_utilization: 0.92,
+        num_replicas: 1,
+        enforce_eager: false,
+      },
+      {
+        label: "4× Time-Sliced 0.5B Eager (u=0.80)",
+        model_id: "Qwen/Qwen2.5-0.5B-Instruct",
+        weight_precision: "bf16",
+        kv_precision: "fp16",
+        seq_len: 2048,
+        concurrent_seqs: 8,
+        gpu_vram_gib: 22.5,
+        gpu_memory_utilization: 0.8,
+        num_replicas: 4,
+        enforce_eager: true,
       },
     ] as const;
 
@@ -189,7 +215,7 @@ export default function LiveBridgeModal() {
           kvPrecision: v.kv_precision,
           seqLen: v.seq_len,
           concurrentSeqs: v.concurrent_seqs,
-          gpuVramGb: v.gpu_vram_gb,
+          gpuVramGib: v.gpu_vram_gib,
           gpuMemoryUtilization: v.gpu_memory_utilization,
           numReplicas: v.num_replicas,
           enforceEager: v.enforce_eager,
@@ -197,11 +223,13 @@ export default function LiveBridgeModal() {
         const py = await runPythonVramParity(bridgeUrl, v);
         rows.push({
           label: v.label,
-          tsTotalGb: ts.totalVramGb,
-          pyTotalGb: py.total_vram_gb,
+          tsTotalGib: ts.totalVramGib,
+          pyTotalGib: py.total_vram_gib,
+          tsMaxC: ts.maxConcurrentSeqsOnGpu,
+          pyMaxC: py.max_concurrent_seqs_on_gpu,
           tsFits: ts.fitsGpu,
           pyFits: py.fits_gpu,
-          diffGb: Math.abs(Number((ts.totalVramGb - py.total_vram_gb).toFixed(2))),
+          diffGib: Math.abs(Number((ts.totalVramGib - py.total_vram_gib).toFixed(2))),
         });
       }
       setParityRows(rows);
@@ -449,7 +477,8 @@ export default function LiveBridgeModal() {
             {parityRows && (
               <div data-testid="bridge-parity-result" className="space-y-2">
                 {parityRows.map((row) => {
-                  const exactMatch = row.diffGb === 0 && row.tsFits === row.pyFits;
+                  const exactMatch =
+                    row.diffGib === 0 && row.tsFits === row.pyFits && row.tsMaxC === row.pyMaxC;
                   return (
                     <StatusBanner
                       key={row.label}
@@ -459,8 +488,10 @@ export default function LiveBridgeModal() {
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="font-semibold text-foreground">{row.label}</span>
                         <span className="font-mono font-bold tabular-nums">
-                          TS {row.tsTotalGb} GB vs Python {row.pyTotalGb} GB ·{" "}
-                          {exactMatch ? "EXACT MATCH (0.00 GB diff)" : `DIFF ${row.diffGb} GB`}
+                          TS {row.tsTotalGib} GiB vs Python {row.pyTotalGib} GiB ·{" "}
+                          {exactMatch
+                            ? `EXACT MATCH (0.00 GiB diff, Max C=${row.tsMaxC})`
+                            : `DIFF ${row.diffGib} GiB`}
                         </span>
                       </div>
                     </StatusBanner>

@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
-test("phase 3 standalone mode: 29 interview cards, mastered persistence, and offline bridge modal with 0 console errors", async ({ page }) => {
+test("phase 3 standalone mode: 34 interview cards, mastered persistence, and offline bridge modal with 0 console errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -11,20 +11,23 @@ test("phase 3 standalone mode: 29 interview cards, mastered persistence, and off
   await page.getByTestId("chapter-btn-m6").click();
   await page.getByTestId("m6-tab-cards").click();
 
-  // Verify 29 Interview Defense Cards & module filtering
-  await expect(page.getByTestId("m6-cards-header")).toContainText("1/29");
-  await expect(page.getByTestId("m6-mastered-count")).toContainText("0/29 Mastered");
+  // Verify 34 Interview Defense Cards & module filtering (including M7)
+  await expect(page.getByTestId("m6-cards-header")).toContainText("1/34");
+  await expect(page.getByTestId("m6-mastered-count")).toContainText("0/34 Mastered");
+
+  await page.getByTestId("m6-filter-m7").click();
+  await expect(page.getByTestId("m6-cards-header")).toContainText("M7 · 1/5");
 
   await page.getByTestId("m6-filter-m3").click();
   await expect(page.getByTestId("m6-cards-header")).toContainText("M3 · 1/6");
 
   await page.getByTestId("m6-toggle-mastered").click();
-  await expect(page.getByTestId("m6-mastered-count")).toContainText("1/29 Mastered");
+  await expect(page.getByTestId("m6-mastered-count")).toContainText("1/34 Mastered");
 
   // Reload & verify mastered card persisted
   await page.reload();
   await page.getByTestId("m6-tab-cards").click();
-  await expect(page.getByTestId("m6-mastered-count")).toContainText("1/29 Mastered");
+  await expect(page.getByTestId("m6-mastered-count")).toContainText("1/34 Mastered");
 
   // Open Live Bridge Modal in standalone mode -> 0 console errors
   await page.getByTestId("bridge-trigger").click();
@@ -85,16 +88,20 @@ test.describe("phase 3 live FastAPI bridge integration", () => {
     await page.getByTestId("bridge-connect-btn").click();
     await expect(page.getByTestId("bridge-status-badge")).toContainText("Bridge Live");
 
-    // Run real Python m6-capstone lab
+    // Run real Python m6-capstone lab and M7 verify_m7.sh static verification
     await page.getByRole("tab", { name: "Python Labs" }).click();
     await page.getByTestId("bridge-run-m6-capstone").click();
     await expect(page.getByTestId("bridge-lab-output")).toContainText("Exit 0", { timeout: 15_000 });
     await expect(page.getByTestId("bridge-lab-output")).toContainText("SiamShield");
 
+    await page.getByTestId("bridge-run-m7-verify").click();
+    await expect(page.getByTestId("bridge-lab-output")).toContainText("Exit 0", { timeout: 15_000 });
+    await expect(page.getByTestId("bridge-lab-output")).toContainText("ALL MILESTONE 7 CHECKS PASSED");
+
     // Run real Python vs TS VRAM parity
     await page.getByRole("tab", { name: "VRAM Parity" }).click();
     await page.getByTestId("bridge-run-parity").click();
-    await expect(page.getByTestId("bridge-parity-result")).toContainText("EXACT MATCH (0.00 GB diff)");
+    await expect(page.getByTestId("bridge-parity-result")).toContainText("EXACT MATCH (0.00 GiB diff");
 
     // Close and re-open Bridge modal -> labs re-hydrate automatically instead of rendering blank
     await page.keyboard.press("Escape");

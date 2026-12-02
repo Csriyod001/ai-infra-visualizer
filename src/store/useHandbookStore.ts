@@ -41,7 +41,7 @@ interface HandbookState {
   applySimPreset: (chapterId: string, presetId: string) => void;
 }
 
-const VALID_IDS = new Set(["m0", "m1", "m2", "m3", "m4", "m5", "m6"]);
+const VALID_IDS = new Set(["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7"]);
 let presetNonce = 0;
 
 export function getHashChapterId(): string | null {

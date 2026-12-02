@@ -32,6 +32,11 @@ const M5ObservabilitySim = lazy(() =>
 const M6SiamShieldSim = lazy(() =>
   import("@/components/simulators/M6SiamShieldSim").then((m) => ({ default: m.M6SiamShieldSim })),
 );
+const M7ClusterTrainingSim = lazy(() =>
+  import("@/components/simulators/M7ClusterTrainingSim").then((m) => ({
+    default: m.M7ClusterTrainingSim,
+  })),
+);
 const TopologyCanvas = lazy(() => import("./TopologyCanvas"));
 
 function StageSkeleton({ label }: { label: string }) {
@@ -58,6 +63,8 @@ function renderModuleSimulator(id: string, isActive: boolean) {
       return <M5ObservabilitySim />;
     case "m6":
       return <M6SiamShieldSim />;
+    case "m7":
+      return <M7ClusterTrainingSim />;
     default:
       return <M0RamBudgetSim />;
   }

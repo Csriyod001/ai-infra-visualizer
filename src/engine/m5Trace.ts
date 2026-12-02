@@ -40,6 +40,12 @@ export const M5_SCENARIOS: TraceScenarioMeta[] = [
     label: "5. KEDA AverageValue vs Value Bug (N >= 2)",
     description: "ใช้ metricType: Value ตอน N>=2 ทำให้ KEDA เห็นผลรวมแล้ว Scale เกิน — ต้องใช้ AverageValue + Dual-Trigger",
   },
+  {
+    id: "m5-dcgm-hw-faults",
+    chapterId: "m5",
+    label: "6. DCGM HW Faults (XID / ECC DBE / Clock Throttle)",
+    description: "ตรวจจับความผิดปกติระดับฮาร์ดแวร์ด้วย DCGM_FI_DEV_XID_ERRORS, ECC_DBE_VOL_TOTAL และ CLOCK_THROTTLE_REASONS",
+  },
 ];
 
 export function buildM5TraceSession(
@@ -349,10 +355,100 @@ export function buildM5TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "calculate_keda_desired_replicas",
             },
             narrationTh: `ใช้ AverageValue + Dual-Trigger: t1=ceil(${waitingQueue}/5)=${keda.t1}, t2=ceil(2*${(kvUsagePct / 100).toFixed(2)}/0.80)=${keda.t2} → desired=${keda.desired} Replicas`,
+          },
+        ],
+      };
+    }
+
+    case "m5-dcgm-hw-faults": {
+      const hwAlerts = evaluatePrometheusAlerts({
+        kvCacheUsage: 0.45,
+        preemptionsTotal: 0,
+        ttftP95Ms: 420,
+        xidErrors: 79,
+        eccDbeIncrease5m: 1,
+        clockThrottleReasons: 4,
+      });
+      return {
+        sessionId: "m5-dcgm-hw-faults",
+        chapterId: "m5",
+        scenarioId,
+        scenarioTitle: "DCGM Hardware Fault Alerts (XID / ECC DBE / Clock Throttle)",
+        scenarioSubtitle: "ตรวจจับฮาร์ดแวร์ GPU เสื่อมสภาพก่อนเกิด Silent Corruption หรือ Hang",
+        modeNote: GUARDRAIL_10_M5,
+        events: [
+          {
+            step: 0,
+            tMs: 0,
+            plane: "telemetry",
+            packetId: "pkt-m5-hw-01",
+            label: "DCGM Export: XID / ECC / Throttle",
+            fromNode: "dcgm",
+            toNode: "prom",
+            status: "error",
+            pdu: {
+              protocol: "NVIDIA DCGM Exporter (:9400/metrics)",
+              before: {
+                DCGM_FI_DEV_XID_ERRORS: 0,
+                DCGM_FI_DEV_ECC_DBE_VOL_TOTAL: 0,
+                DCGM_FI_DEV_CLOCK_THROTTLE_REASONS: 0,
+              },
+              after: {
+                DCGM_FI_DEV_XID_ERRORS: 79,
+                DCGM_FI_DEV_ECC_DBE_VOL_TOTAL: 1,
+                DCGM_FI_DEV_CLOCK_THROTTLE_REASONS: 4,
+              },
+              changedKeys: [
+                "DCGM_FI_DEV_XID_ERRORS",
+                "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL",
+                "DCGM_FI_DEV_CLOCK_THROTTLE_REASONS",
+              ],
+            },
+            graphPatch: {
+              nodeMetrics: {
+                dcgm: { health: "critical", badgeText: "XID 79 + DBE" },
+                prom: { health: "degraded", badgeText: `${hwAlerts.length} HW ALERTS` },
+              },
+            },
+            codeRef: {
+              file: "../handbook/labs/m5-observability-sre/prometheus-alert-rules.yaml",
+              symbol: "DCGM_FI_DEV_XID_ERRORS",
+            },
+            narrationTh:
+              "DCGM Exporter รายงาน DCGM_FI_DEV_XID_ERRORS=79, DCGM_FI_DEV_ECC_DBE_VOL_TOTAL=1 และ DCGM_FI_DEV_CLOCK_THROTTLE_REASONS>0 เข้าสู่ Prometheus",
+          },
+          {
+            step: 1,
+            tMs: 15,
+            plane: "telemetry",
+            packetId: "pkt-m5-hw-02",
+            label: `Fire ${hwAlerts.length} Hardware Alerts`,
+            fromNode: "prom",
+            toNode: "graf",
+            status: "error",
+            pdu: {
+              protocol: "Prometheus Alertmanager",
+              before: { firingCount: 0 },
+              after: {
+                firingCount: hwAlerts.length,
+                alerts: hwAlerts,
+              },
+              changedKeys: ["firingCount", "alerts"],
+            },
+            graphPatch: {
+              nodeMetrics: {
+                graf: { health: "critical", badgeText: "Cordon Node" },
+              },
+            },
+            codeRef: {
+              file: "../handbook/labs/m5-observability-sre/prometheus-alert-rules.yaml",
+              symbol: "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL",
+            },
+            narrationTh: `Prometheus ยิง ${hwAlerts.length} Hardware Alerts พร้อมกัน (XID Critical + ECC DBE Critical + Clock Throttle Warning) → ต้อง Cordon & Drain โหนดทันที`,
           },
         ],
       };
@@ -408,7 +504,7 @@ export function buildM5TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "INC_2026_1111",
             },
             narrationTh: `${f0.time} (${f0.label}): ${f0.summary}`,
@@ -435,7 +531,7 @@ export function buildM5TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "timestamp_injection",
             },
             narrationTh: `${f1.time} (${f1.label}): ${f1.summary}`,
@@ -469,7 +565,7 @@ export function buildM5TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "evaluate_alerts",
             },
             narrationTh: `${f2.time} (${f2.label}): KV-Cache แตะ ${kvUsagePct}%, Queue=${waitingQueue}, RECOMPUTE ${f2.preemptions} ครั้ง → ยิง ${alerts.length} Alerts + Burn Rate ${burn}×`,
@@ -492,6 +588,8 @@ export function buildM5TraceSession(
                 desiredReplicas: keda.desired,
                 spawned: ["vllm-primary-2", "vllm-primary-3"],
                 cacheMount: "hf-model-cache-pvc -> /cache/huggingface",
+                stabilizationWindowSeconds: 300,
+                cooldownPeriodSeconds: 120,
               },
               changedKeys: ["desiredReplicas", "spawned"],
             },
@@ -551,7 +649,7 @@ export function buildM5TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m5-observability-sre/trigger_incident.py",
+              file: "../handbook/labs/m5-observability-sre/chaos/trigger_incident.py",
               symbol: "keda_scale_out",
             },
             narrationTh: `${f3.time}: KEDA Dual-Trigger (t1=${keda.t1}, t2=${keda.t2} → desired=${keda.desired}) งอกโหนด vllm-primary-2 และ vllm-primary-3 พร้อม mount แคชจาก hf-model-cache-pvc`,

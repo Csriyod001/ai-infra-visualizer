@@ -22,7 +22,9 @@ const PRESET_TO_TRACE_SCENARIO: Record<string, Record<string, string>> = {
   },
   m3: {
     "config-a": "m3-config-a-recompute",
+    "config-b": "m3-config-b-apc",
     "config-c": "m3-config-c-awq",
+    "config-d": "m3-config-d-fp8",
   },
   m4: {
     "pdpa-strict": "m4-strict-mod11",
@@ -36,6 +38,11 @@ const PRESET_TO_TRACE_SCENARIO: Record<string, Record<string, string>> = {
   m6: {
     "dod-check": "m6-normal-two-tier",
     "perfect-storm": "m6-perfect-storm",
+  },
+  m7: {
+    "kueue-preempt": "m7-kueue-borrow-preempt",
+    "dra-cel": "m7-dra-cel-select",
+    "slurm-requeue": "m7-slurm-drain-requeue",
   },
 };
 
@@ -95,7 +102,7 @@ export function getSectionPresetSuggestion(
           presetId: "rtx4050",
           traceScenarioId: "m2-timeslicing-eager",
           label: "RTX 4050 + eager",
-          description: "6GB Time-Slicing + --enforce-eager",
+          description: "6 GiB Time-Slicing + --enforce-eager",
         };
       }
       if (s.includes("probe") || s.includes("rolling") || s.includes("deadlock") || s.includes("zero")) {
@@ -111,7 +118,7 @@ export function getSectionPresetSuggestion(
           presetId: "qwen-awq",
           traceScenarioId: "m2-timeslicing-eager",
           label: "Qwen2.5-7B AWQ",
-          description: "L4 24GB Fits GPU",
+          description: "L4 22.50 GiB ECC-usable Fits GPU",
         };
       }
       if (s.includes("vram") || s.includes("gqa") || s.includes("oom") || s.includes("math")) {
@@ -119,12 +126,28 @@ export function getSectionPresetSuggestion(
           presetId: "llama-fp16",
           traceScenarioId: "m2-3tier-probes",
           label: "Llama-8B FP16 OOM",
-          description: "52.9 GB > 24 GB L4",
+          description: "49.46 GiB > 22.50 GiB L4",
         };
       }
       return null;
 
     case "m3":
+      if (s.includes("fp8")) {
+        return {
+          presetId: "config-d",
+          traceScenarioId: "m3-config-d-fp8",
+          label: "Config D (FP8+FP8KV)",
+          description: "10.93 GiB KV Pool, 1,040 tok/s",
+        };
+      }
+      if (s.includes("config-b") || s.includes("bf16+apc")) {
+        return {
+          presetId: "config-b",
+          traceScenarioId: "m3-config-b-apc",
+          label: "Config B (BF16+APC)",
+          description: "เปิด APC บน BF16 (475.0 tok/s)",
+        };
+      }
       if (s.includes("preempt") || s.includes("recompute") || s.includes("bf16") || s.includes("swap")) {
         return {
           presetId: "config-a",
@@ -137,7 +160,7 @@ export function getSectionPresetSuggestion(
         return {
           presetId: "config-c",
           traceScenarioId: "m3-config-c-awq",
-          label: "Config C (4.76× Pool)",
+          label: "Config C (4.41× Pool)",
           description: "AWQ + util 0.92 + APC",
         };
       }
@@ -204,6 +227,51 @@ export function getSectionPresetSuggestion(
           traceScenarioId: "m6-perfect-storm",
           label: "Perfect Storm Drill",
           description: "เปิด Chaos 4 แกนพร้อมกัน",
+        };
+      }
+      return null;
+
+    case "m7":
+      if (/\bdra\b/.test(s) || s.includes("cel") || s.includes("deviceclass") || s.includes("resourceclaim")) {
+        return {
+          presetId: "dra-cel",
+          traceScenarioId: "m7-dra-cel-select",
+          label: "DRA v1 CEL (20Gi)",
+          description: 'คัดกรอง GPU ด้วย compareTo(quantity("20Gi")) >= 0',
+        };
+      }
+      if (
+        s.includes("slurm") ||
+        s.includes("sbatch") ||
+        s.includes("drain") ||
+        s.includes("xid") ||
+        s.includes("chaos") ||
+        s.includes("requeue") ||
+        s.includes("allreduce")
+      ) {
+        return {
+          presetId: "slurm-requeue",
+          traceScenarioId: "m7-slurm-drain-requeue",
+          label: "Slurm Drain & Requeue",
+          description: "srun 2 โหนด (c1/c2) + Xid 79 Drain & exit 143",
+        };
+      }
+      if (
+        s.includes("kueue") ||
+        s.includes("cohort") ||
+        s.includes("borrow") ||
+        s.includes("preempt") ||
+        s.includes("goodput") ||
+        s.includes("young") ||
+        s.includes("daly") ||
+        s.includes("optimization") ||
+        s.includes("deadlock")
+      ) {
+        return {
+          presetId: "kueue-preempt",
+          traceScenarioId: "m7-kueue-borrow-preempt",
+          label: "Kueue Preempt (143)",
+          description: "Cohort Borrowing 6/6 & SIGTERM os.replace() exit 143",
         };
       }
       return null;

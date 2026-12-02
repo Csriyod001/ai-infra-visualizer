@@ -27,7 +27,7 @@ export const M2_SCENARIOS: TraceScenarioMeta[] = [
     id: "m2-timeslicing-eager",
     chapterId: "m2",
     label: "4. 4× Time-Slicing เปิด/ปิด --enforce-eager",
-    description: "ปิด CUDA Graph ด้วย --enforce-eager ประหยัด VRAM ~1.5 GB/Pod (2.2 GB → 0.7 GB)",
+    description: "ปิด CUDA Graph ด้วย --enforce-eager ประหยัด VRAM ~1.5 GiB/Pod (2.2 GiB → 0.7 GiB)",
   },
   {
     id: "m2-priority-preemption",
@@ -101,7 +101,7 @@ export function buildM2TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m2-k8s-gpu/helm/templates/deployment.yaml",
+              file: "../handbook/labs/m2-k8s-gpu/charts/ai-inference-service/templates/deployment.yaml",
               symbol: "preStop",
             },
             narrationTh: "ใส่ preStop sleep 5: Pod หยุดรับงานใหม่และรอ 5 วินาทีให้ EndpointSlice อัปเดตครบทุก Node ก่อนส่ง SIGTERM → ลด 502 เหลือ 0.0%",
@@ -149,7 +149,7 @@ export function buildM2TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m2-k8s-gpu/helm/values.yaml",
+              file: "../handbook/labs/m2-k8s-gpu/charts/ai-inference-service/values.yaml",
               symbol: "maxSurge",
             },
             narrationTh: isDeadlock
@@ -190,35 +190,35 @@ export function buildM2TraceSession(
     case "m2-timeslicing-eager": {
       const numReplicas = sandbox?.numReplicas ?? 4;
       const enforceEager = sandbox?.enforceEager ?? false;
-      const spec = MODEL_CATALOG["Qwen/Qwen2.5-3B-Instruct"];
+      const spec = MODEL_CATALOG["Qwen/Qwen2.5-0.5B-Instruct"];
       const eagerOff = calculateVramSizing(spec, {
-        weightPrecision: "int4_awq",
-        kvPrecision: "fp8",
+        weightPrecision: "bf16",
+        kvPrecision: "fp16",
         seqLen: 2048,
         concurrentSeqs: 8,
-        gpuVramGb: 24,
-        gpuMemoryUtilization: 0.92,
+        gpuVramGib: 22.5,
+        gpuMemoryUtilization: 0.8,
         numReplicas,
         enforceEager: false,
       });
       const current = calculateVramSizing(spec, {
-        weightPrecision: "int4_awq",
-        kvPrecision: "fp8",
+        weightPrecision: "bf16",
+        kvPrecision: "fp16",
         seqLen: 2048,
         concurrentSeqs: 8,
-        gpuVramGb: 24,
-        gpuMemoryUtilization: 0.92,
+        gpuVramGib: 22.5,
+        gpuMemoryUtilization: 0.8,
         numReplicas,
         enforceEager,
       });
-      const savedGb = Math.round((eagerOff.overheadGb - current.overheadGb) * 100) / 100;
+      const savedGib = Math.round((eagerOff.overheadGib - current.overheadGib) * 100) / 100;
 
       return {
         sessionId: "m2-timeslicing-eager",
         chapterId: "m2",
         scenarioId,
         scenarioTitle: `${numReplicas}× Time-Slicing: เปิด/ปิด --enforce-eager`,
-        scenarioSubtitle: "CUDA Graph tax 2.2 GB/Pod vs --enforce-eager 0.7 GB/Pod (ประหยัด 1.5 GB/Pod)",
+        scenarioSubtitle: "CUDA Graph tax 2.20 GiB/Pod vs --enforce-eager 0.70 GiB/Pod (ประหยัด 1.50 GiB/Pod)",
         modeNote: `${GUARDRAIL_10_M2} · Guardrail #4: fake-gpu-operator ≠ NVIDIA Time-Slicing ConfigMap`,
         events: [
           {
@@ -231,23 +231,25 @@ export function buildM2TraceSession(
             toNode: "gpu",
             status: current.fitsGpu ? "ok" : "error",
             pdu: {
-              protocol: "vram_calculator.py · Time-Slicing",
-              before: { numReplicas, enforceEager, model: "Qwen2.5-3B AWQ + FP8 KV" },
+              protocol: "vram_calculator.py · Time-Slicing (Pure Binary GiB)",
+              before: { numReplicas, enforceEager, model: "Qwen2.5-0.5B BF16 @ u=0.80" },
               after: {
-                weightsGb: current.weightsGb,
-                overheadGb: current.overheadGb,
-                kvCacheGb: current.kvCacheGb,
-                totalVramGb: current.totalVramGb,
+                weightsGib: current.weightsGib,
+                overheadGib: current.overheadGib,
+                kvCacheGib: current.kvCacheGib,
+                totalVramGib: current.totalVramGib,
+                maxConcurrentPerReplica: current.maxConcurrentPerReplica,
+                maxConcurrentSeqsOnGpu: current.maxConcurrentSeqsOnGpu,
                 fitsGpu: current.fitsGpu,
-                savedGb,
+                savedGib,
               },
-              changedKeys: ["overheadGb", "totalVramGb", "fitsGpu"],
+              changedKeys: ["overheadGib", "totalVramGib", "fitsGpu"],
             },
             graphPatch: {
               nodeMetrics: {
                 gpu: {
                   health: current.fitsGpu ? "healthy" : "critical",
-                  badgeText: `${current.totalVramGb} GB · ${current.fitsGpu ? "FITS" : "OOM"}`,
+                  badgeText: `${current.totalVramGib} GiB · ${current.fitsGpu ? "FITS" : "OOM"}`,
                 },
               },
             },
@@ -256,8 +258,8 @@ export function buildM2TraceSession(
               symbol: "calculate_vram_sizing",
             },
             narrationTh: enforceEager
-              ? `เปิด --enforce-eager บน ${numReplicas} Replicas: overhead ลดจาก ${eagerOff.overheadGb} GB เหลือ ${current.overheadGb} GB (ประหยัด ${savedGb} GB) รวมใช้ ${current.totalVramGb} GB — ${current.fitsGpu ? "FITS GPU" : "OOM"}`
-              : `ปิด --enforce-eager บน ${numReplicas} Replicas: เสีย CUDA Graph overhead ถึง ${current.overheadGb} GB (2.2 GB/Pod) รวมใช้ ${current.totalVramGb} GB`,
+              ? `เปิด --enforce-eager บน ${numReplicas} Replicas: overhead ลดจาก ${eagerOff.overheadGib} GiB เหลือ ${current.overheadGib} GiB (ประหยัด ${savedGib} GiB) รวมใช้ ${current.totalVramGib} GiB (Max C=${current.maxConcurrentPerReplica}/rep, ${current.maxConcurrentSeqsOnGpu} total) — ${current.fitsGpu ? "FITS GPU" : "OOM"}`
+              : `ปิด --enforce-eager บน ${numReplicas} Replicas: เสีย CUDA Graph overhead ถึง ${current.overheadGib} GiB (2.20 GiB/Pod) รวมใช้ ${current.totalVramGib} GiB`,
           },
           {
             step: 1,
@@ -422,7 +424,7 @@ export function buildM2TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m2-k8s-gpu/helm/templates/deployment.yaml",
+              file: "../handbook/labs/m2-k8s-gpu/charts/ai-inference-service/templates/deployment.yaml",
               symbol: "startupProbe",
             },
             narrationTh: "Step 1: startupProbe ระงับ livenessProbe ชั่วคราวระหว่างโหลดโมเดลเข้า VRAM ทำให้ Pod ไม่โดนฆ่ากลางทาง",
@@ -450,7 +452,7 @@ export function buildM2TraceSession(
               },
             },
             codeRef: {
-              file: "../handbook/labs/m2-k8s-gpu/helm/templates/deployment.yaml",
+              file: "../handbook/labs/m2-k8s-gpu/charts/ai-inference-service/templates/deployment.yaml",
               symbol: "readinessProbe",
             },
             narrationTh: "Step 2: โหลดเสร็จ → readinessProbe ผ่าน (เพิ่มเข้า EndpointSlice) และ livenessProbe เริ่มตรวจเฉพาะ Event Loop",
