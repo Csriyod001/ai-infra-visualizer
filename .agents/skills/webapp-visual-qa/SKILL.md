@@ -12,8 +12,8 @@ Every release or UI/simulator change must be verified across all **6 dimensions*
 
 | # | Dimension | Verification Scope | Pass Criteria |
 |---|---|---|---|
-| **1** | **Reader & SSOT Content (M0–M6)** | Markdown, tables, fenced code + Copy button, KaTeX math, every Mermaid diagram (M0–M6), ToC jump & scroll-sync | 0 broken math/Mermaid blocks; exact formula parity with `../handbook/SPEC_AND_STYLE_GUIDE.md` & Python labs |
-| **2** | **Interactive Simulators & Topology (M0–M6)** | Every preset, slider, toggle, chaos switch, Canvas Play/Pause/Step/Reset, `@xyflow/react` Topology & Node Inspector, Live Bridge modal | Every control updates state deterministically; no `NaN`/`Infinity`; 60fps-feel; graceful offline bridge fallback |
+| **1** | **Reader & SSOT Content (M0–M7)** | Markdown, tables, fenced code + Copy button, KaTeX math, every Mermaid diagram (M0–M7), ToC jump & scroll-sync | 0 broken math/Mermaid blocks; exact formula parity with `../handbook/SPEC_AND_STYLE_GUIDE.md` & Python labs |
+| **2** | **Interactive Simulators, Packet Tracer & Topology (M0–M7)** | Every preset, slider, toggle, chaos switch, Canvas Play/Pause/Step/Reset, `@xyflow/react` Topology, Packet Tracer & Node Inspector, 34 Interview Cards, Live Bridge (`m7-verify` & tracers) | Every control updates state deterministically; no `NaN`/`Infinity`; 60fps-feel; graceful offline bridge fallback |
 | **3** | **Global UX & Persistence** | `Ctrl+K` Search modal (hit + empty query), Resizable Split-Pane drag & keyboard, Dark/Light theme toggle, `localStorage` reload persistence | State survives full page reload; split-pane clamps cleanly without collapse |
 | **4** | **Responsive & Visual Craft** | Desktop (`1440×900`) and Mobile (`390×844`) in both Dark & Light themes | 0 horizontal overflow (`scrollWidth <= clientWidth`), legible Thai line-height, `tabular-nums` alignment |
 | **5** | **Accessibility (WCAG AA)** | Keyboard-only navigation (`Tab`/`Shift+Tab`/`Enter`/`Esc`), visible focus rings, ARIA labels/roles, color contrast, `prefers-reduced-motion` | Contrast ≥ 4.5:1 (normal text) / ≥ 3:1 (large text & UI controls); 0 focus traps; all inputs labelled |

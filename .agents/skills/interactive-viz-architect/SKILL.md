@@ -1,7 +1,7 @@
 ---
 name: interactive-viz-architect
 description: >-
-  Use when building or changing an interactive simulator or diagram (React Flow topologies, Canvas/D3 animations, simulation engines, reader-to-visualizer sync) for modules M0–M6.
+  Use when building or changing an interactive simulator or diagram (React Flow topologies, Canvas/D3 animations, simulation engines, reader-to-visualizer sync) for modules M0–M7 (8 modules).
 ---
 
 # Interactive Visualization Architect

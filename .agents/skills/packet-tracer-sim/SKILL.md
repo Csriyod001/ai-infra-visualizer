@@ -3,19 +3,19 @@ name: packet-tracer-sim
 description: >-
   Use whenever adding or updating a Packet Tracer Workbench scenario, TraceEvent sequence,
   non-invasive Python lab tracer in bridge/tracers/, Code X-Ray codeRef, or Live Cluster Tap
-  flow for modules M0–M6.
+  flow for modules M0–M7.
 ---
 
 # Packet Tracer Workbench & Bridge Tracer Skill
 
 ## 1. `TraceEvent` & `SimulationSession` Schema Contract (`src/engine/traceSchema.ts`)
 
-Both Offline TypeScript traces (`src/engine/m0Trace.ts`–`m6Trace.ts`) and FastAPI Bridge traces (`bridge/tracers/*.py`, `/api/live/probe-request`) MUST emit identical camelCase JSON matching `SimulationSession`:
+Both Offline TypeScript traces (`src/engine/m0Trace.ts`–`m7Trace.ts`) and FastAPI Bridge traces (`bridge/tracers/*.py`, `/api/live/probe-request`) MUST emit identical camelCase JSON matching `SimulationSession`:
 
 ```ts
 interface SimulationSession {
   sessionId: string;
-  chapterId: "m0" | "m1" | "m2" | "m3" | "m4" | "m5" | "m6";
+  chapterId: "m0" | "m1" | "m2" | "m3" | "m4" | "m5" | "m6" | "m7";
   scenarioId: string;
   scenarioTitle: string;
   scenarioSubtitle: string;
@@ -95,9 +95,9 @@ Plane badges (`TraceInspectorDock.tsx`): `data` (`cyan`), `control` (`amber`), `
 
 Whenever adding or modifying a scenario:
 
-- [ ] **Offline Engine**: Scenario registered in `src/engine/m<N>Trace.ts` and `src/engine/traceRegistry.ts`, with deterministic `tMs`, `pdu`, `codeRef`, `narrationTh`, and SPEC Guardrail #10 (`SIM/MOCK ≠ PROD GPU SLA`).
+- [ ] **Offline Engine**: Scenario registered in `src/engine/m<N>Trace.ts` (`M0–M7`) and `src/engine/traceRegistry.ts`, with deterministic `tMs`, `pdu`, `codeRef`, `narrationTh`, and SPEC Guardrail #10 (`SIM/MOCK ≠ PROD GPU SLA`).
 - [ ] **Offline-First 0 Errors**: In `Offline Sim` mode, `TopologyCanvas.tsx` and `TraceInspectorDock.tsx` (`Code X-Ray`) make **zero** network calls to `:8787` and produce **0 console errors**.
-- [ ] **Python Parity (M1/M4/M5/M6)**: Matching scenario branch added in `bridge/tracers/m<N>_tracer.py` executing real handbook Python classes/functions and matching node IDs.
+- [ ] **Python Parity (M1/M4/M5/M6) & Bridge Labs (`m7-verify`)**: Matching scenario branch added in `bridge/tracers/m<N>_tracer.py` executing real handbook Python classes/functions and matching node IDs (for M7 static verification, Bridge allowlists `m7-verify` via `VERIFY_MODE=static bash labs/m7-cluster-training/verify_m7.sh`).
 - [ ] **Tests**:
   - Vitest assertions in `src/engine/traceEngines.test.ts`
   - Pytest assertions in `bridge/test_bridge.py` (including path traversal / SSRF guard checks if endpoints touched)
