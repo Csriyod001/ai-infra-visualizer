@@ -88,4 +88,17 @@ describe("MarkdownRenderer safe <br> handling & XSS protection (DEF-25)", () => 
     expect(cells[1].textContent).toContain("<THAI_ID_REDACTED>");
     expect(cells[1].querySelector("thai_id_redacted")).toBeNull();
   });
+
+  it("renders standalone single-line $$...$$ display math as .katex-display", () => {
+    const scrollRef = createRef<HTMLDivElement>();
+    const md = [
+      "$$\\text{TTFT}_{\\text{total}} = T_{\\text{gateway}} + T_{\\text{redis}} + T_{\\text{prefill}}$$",
+    ].join("\n");
+
+    const { container } = render(
+      <MarkdownRenderer chapterId="m6" content={md} scrollContainerRef={scrollRef} />,
+    );
+
+    expect(container.querySelector(".katex-display")).not.toBeNull();
+  });
 });

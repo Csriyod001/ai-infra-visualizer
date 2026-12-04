@@ -117,7 +117,7 @@ export function TraceInspectorDock({
             <TabsTrigger
               value="details"
               data-testid="inspector-tab-details"
-              className="min-h-8 gap-1.5 px-3 text-[11px]"
+              className="min-h-10 gap-1.5 px-3 text-xs sm:min-h-8 sm:text-[11px]"
             >
               <Info className="h-3 w-3" aria-hidden="true" />
               Inspector
@@ -125,7 +125,7 @@ export function TraceInspectorDock({
             <TabsTrigger
               value="xray"
               data-testid="inspector-tab-xray"
-              className="min-h-8 gap-1.5 px-3 text-[11px]"
+              className="min-h-10 gap-1.5 px-3 text-xs sm:min-h-8 sm:text-[11px]"
             >
               <Code2 className="h-3 w-3" aria-hidden="true" />
               Code X-Ray
@@ -159,11 +159,15 @@ export function TraceInspectorDock({
               <span className="font-mono">{codeRefFile}</span>
             </StatusBanner>
           ) : xrayLoading ? (
-            <div className="rounded-[var(--radius-control)] border border-border bg-[var(--code-bg)] px-3 py-6 text-center font-mono text-[11px] text-muted-foreground">
-              Loading {codeRefFile}...
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-[var(--radius-control)] border border-border bg-[var(--code-bg)] px-3 py-6 text-center font-mono text-[11px] text-muted-foreground"
+            >
+              Loading {codeRefFile}…
             </div>
           ) : xrayError ? (
-            <StatusBanner tone="rose" className="py-1.5 text-[11px]">
+            <StatusBanner role="alert" tone="rose" className="py-1.5 text-[11px]">
               ไม่สามารถโหลดไฟล์จาก Bridge ได้ ({xrayError})
             </StatusBanner>
           ) : xrayFile ? (
@@ -390,7 +394,7 @@ export function TraceInspectorDock({
                       type="button"
                       data-testid={`drilldown-step-${ev.step}`}
                       onClick={() => onSeekStep(ev.step)}
-                      className={`flex min-h-9 w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors ${
+                      className={`flex min-h-10 w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors sm:min-h-9 ${
                         isCurrent ? "bg-surface-active" : "hover:bg-secondary/60"
                       }`}
                     >

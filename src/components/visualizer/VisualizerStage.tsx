@@ -182,26 +182,32 @@ export function VisualizerStage() {
               <TabsTrigger
                 value="offline"
                 data-testid="workbench-mode-offline"
-                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+                title="Offline Sim"
+                className="min-h-10 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
               >
                 <Activity className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">Offline Sim</span>
+                <span className="sm:hidden">Offline</span>
+                <span className="hidden sm:inline">Offline Sim</span>
               </TabsTrigger>
               <TabsTrigger
                 value="python-bridge"
                 data-testid="workbench-mode-python-bridge"
-                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+                title="Run Python Lab"
+                className="min-h-10 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
               >
                 <Cpu className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">Run Python Lab</span>
+                <span className="sm:hidden">Python Lab</span>
+                <span className="hidden sm:inline">Run Python Lab</span>
               </TabsTrigger>
               <TabsTrigger
                 value="live-tap"
                 data-testid="workbench-mode-live-tap"
-                className="min-h-9 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
+                title="Live Cluster Tap"
+                className="min-h-10 gap-1 px-2 text-[11px] sm:min-h-8 sm:px-2.5"
               >
                 <Radio className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">Live Cluster Tap</span>
+                <span className="sm:hidden">Live Tap</span>
+                <span className="hidden sm:inline">Live Cluster Tap</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -227,7 +233,7 @@ export function VisualizerStage() {
                     setStageTab("simulator");
                     applySimPreset(chapter.id, presetSuggestion.presetId);
                   }}
-                  className="h-9 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
+                  className="h-10 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   Apply: {presetSuggestion.label}
@@ -242,7 +248,7 @@ export function VisualizerStage() {
                     startChapterScenario(chapter.id, presetSuggestion.traceScenarioId);
                     setStageTab("topology");
                   }}
-                  className="h-9 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
+                  className="h-10 shrink-0 px-2.5 text-xs font-semibold sm:h-7"
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   Play Trace
@@ -260,12 +266,12 @@ export function VisualizerStage() {
           className={stageTab === "simulator" ? undefined : "hidden"}
           data-testid="stage-simulator-panel"
         >
-          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator...`} />}>
+          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Simulator…`} />}>
             {renderModuleSimulator(chapter.id, stageTab === "simulator")}
           </Suspense>
         </div>
         {stageTab === "topology" && (
-          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology...`} />}>
+          <Suspense fallback={<StageSkeleton label={`Loading ${chapter.code} Interactive Topology…`} />}>
             <TopologyCanvas chapterId={chapter.id} chapterCode={chapter.code} topo={topo} />
           </Suspense>
         )}
@@ -284,7 +290,7 @@ export function VisualizerStage() {
               variant="outline"
               size="sm"
               onClick={() => setBridgeOpen(true)}
-              className="h-9 px-2.5 text-xs sm:h-7"
+              className="h-10 px-2.5 text-xs sm:h-7"
             >
               <Plug className="h-3.5 w-3.5" aria-hidden="true" />
               Run in Bridge
@@ -293,7 +299,7 @@ export function VisualizerStage() {
               text={chapter.verifyCmd}
               size="sm"
               variant="outline"
-              className="h-9 px-2.5 text-xs sm:h-7"
+              className="h-10 px-2.5 text-xs sm:h-7"
             />
           </div>
         </div>

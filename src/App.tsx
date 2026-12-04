@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import { getCachedChapterContent, loadChapterContent } from "@/lib/chapterLoader";
 import { getHashChapterId, useHandbookStore } from "@/store/useHandbookStore";
 import { TopBar } from "@/components/layout/TopBar";
@@ -138,7 +138,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+    <div className="flex h-screen h-dvh w-full max-w-full flex-col overflow-hidden bg-background text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
@@ -149,12 +149,15 @@ export default function App() {
       <TopBar />
 
       <main id="main-content" className="relative flex min-h-0 flex-1 overflow-hidden">
-        {sidebarOpen && (
-          <ChapterSidebar
-            chapterContent={chapterContent}
-            onJumpToHeading={scrollToHeading}
-          />
-        )}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <ChapterSidebar
+              key="chapter-sidebar"
+              chapterContent={chapterContent}
+              onJumpToHeading={scrollToHeading}
+            />
+          )}
+        </AnimatePresence>
 
         <ResizableSplitPane
           left={
@@ -172,7 +175,7 @@ export default function App() {
                 />
               ) : (
                 <div className="mx-auto max-w-[72ch] py-12 text-center text-sm text-muted-foreground">
-                  กำลังโหลดเนื้อหาบทเรียน...
+                  กำลังโหลดเนื้อหาบทเรียน…
                 </div>
               )}
             </div>

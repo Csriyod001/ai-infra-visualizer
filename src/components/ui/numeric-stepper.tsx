@@ -39,7 +39,7 @@ export function NumericStepper({
         onClick={() => onChange(clamp(value - step))}
         disabled={value <= min}
         aria-label={`Decrease ${ariaLabel}`}
-        className="inline-flex h-full w-9 shrink-0 cursor-pointer items-center justify-center border-r border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-full w-9 shrink-0 cursor-pointer items-center justify-center border-r border-border text-muted-foreground transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-foreground active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Minus className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -57,14 +57,14 @@ export function NumericStepper({
           const parsed = Number(e.target.value);
           if (Number.isFinite(parsed)) onChange(clamp(parsed));
         }}
-        className="h-full w-full min-w-0 bg-transparent px-2 text-center font-mono text-xs font-semibold tabular-nums text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-full w-full min-w-[2rem] bg-transparent px-2 text-center font-mono text-xs font-semibold tabular-nums text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
       <button
         type="button"
         onClick={() => onChange(clamp(value + step))}
         disabled={value >= max}
         aria-label={`Increase ${ariaLabel}`}
-        className="inline-flex h-full w-9 shrink-0 cursor-pointer items-center justify-center border-l border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-full w-9 shrink-0 cursor-pointer items-center justify-center border-l border-border text-muted-foreground transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-foreground active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

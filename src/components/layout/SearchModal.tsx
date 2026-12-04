@@ -86,18 +86,20 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
               data-testid="search-input"
               data-no-ring
               type="search"
+              spellCheck={false}
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ค้นหาเนื้อหาในบทที่ 0–7 เช่น PagedAttention, PDPA, KEDA, Kueue, DRA, Slurm..."
+              placeholder="ค้นหาเนื้อหาในบทที่ 0–7 เช่น PagedAttention, PDPA, KEDA, Kueue, DRA, Slurm…"
               className="pl-9"
             />
           </div>
         </div>
 
-        <div className="max-h-[60vh] sm:max-h-96 overflow-y-auto p-2">
+        <div className="max-h-[60vh] sm:max-h-96 overflow-y-auto overscroll-contain p-2">
           {!chapters ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
-              กำลังโหลดดัชนีค้นหาครบทั้ง 8 บท...
+              กำลังโหลดดัชนีค้นหาครบทั้ง 8 บท…
             </div>
           ) : !query.trim() ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
@@ -108,8 +110,9 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
               เพื่อปิด
             </div>
           ) : results.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              ไม่พบเนื้อหาที่ตรงกับ &ldquo;{query}&rdquo;
+            <div className="space-y-1.5 p-6 text-center text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">ไม่พบเนื้อหาที่ตรงกับ &ldquo;{query}&rdquo;</p>
+              <p>ลองค้นหาคำสำคัญอื่น เช่น vLLM, PDPA, KEDA, Kueue, DRA หรือ Slurm</p>
             </div>
           ) : (
             <ul className="space-y-1">
@@ -141,7 +144,7 @@ export function SearchModal({ onSelectResult }: SearchModalProps) {
         </div>
 
         <div className="flex items-center justify-between border-t border-border bg-secondary/40 px-4 py-2 text-[11px] text-muted-foreground">
-          <span className="font-mono tabular-nums">
+          <span aria-live="polite" className="font-mono tabular-nums">
             {query.trim() ? `${results.length} matches` : "M0–M7 Full-Text Index"}
           </span>
           <span>Esc to close</span>

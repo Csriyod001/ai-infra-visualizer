@@ -112,17 +112,24 @@ function ScrollableTable({ children }: { children: React.ReactNode }) {
     <div className="relative my-5 overflow-hidden rounded-[var(--radius-container)] border border-border bg-card">
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-card to-transparent transition-opacity duration-150 ${
+        className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-card via-card/85 to-transparent transition-opacity duration-150 ${
           canScrollLeft ? "opacity-100" : "opacity-0"
         }`}
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-card to-transparent transition-opacity duration-150 ${
+        className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-card via-card/85 to-transparent transition-opacity duration-150 ${
           canScrollRight ? "opacity-100" : "opacity-0"
         }`}
       />
-      <div ref={scrollRef} onScroll={updateScrollFades} className="overflow-x-auto">
+      <div
+        ref={scrollRef}
+        role="region"
+        aria-label="Scrollable data table"
+        tabIndex={0}
+        onScroll={updateScrollFades}
+        className="overflow-x-auto"
+      >
         <table className="w-full border-collapse text-left text-sm">{children}</table>
       </div>
     </div>
@@ -181,6 +188,34 @@ export function MarkdownRenderer({
     for (const h of headings) observer.observe(h);
     return () => observer.disconnect();
   }, [chapterId, content, scrollContainerRef, setActiveSection, suppressScrollSyncUntilRef]);
+
+  // Zero-re-render Reader-to-Sim sync cue on the active heading
+  useEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+
+    const applyActiveHeading = (sectionId: string | null) => {
+      const prev = article.querySelectorAll<HTMLElement>('[data-active-section="true"]');
+      for (const el of prev) {
+        if (el.id !== sectionId) {
+          el.removeAttribute("data-active-section");
+        }
+      }
+      if (sectionId) {
+        const next = article.querySelector<HTMLElement>(`#${CSS.escape(sectionId)}`);
+        if (next) {
+          next.setAttribute("data-active-section", "true");
+        }
+      }
+    };
+
+    applyActiveHeading(useHandbookStore.getState().activeSectionId);
+    return useHandbookStore.subscribe((state, prevState) => {
+      if (state.activeSectionId !== prevState.activeSectionId) {
+        applyActiveHeading(state.activeSectionId);
+      }
+    });
+  }, [chapterId, content]);
 
   const normalizedContent = useMemo(() => preprocessHandbookMath(content), [content]);
   const remarkPlugins = useMemo(() => [remarkGfm, remarkMath], []);

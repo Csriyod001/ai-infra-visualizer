@@ -12,10 +12,12 @@ vi.mock("mermaid", () => ({
 }));
 
 import { MermaidBlock } from "./MermaidBlock";
+import { useHandbookStore } from "@/store/useHandbookStore";
 
 describe("MermaidBlock security & syntax-error resilience", () => {
   afterEach(() => {
     cleanup();
+    useHandbookStore.setState({ theme: "dark" });
     initializeMock.mockReset();
     renderMock.mockReset();
   });
@@ -46,5 +48,25 @@ describe("MermaidBlock security & syntax-error resilience", () => {
     });
     expect(screen.getByTestId("mermaid-fallback").textContent).toContain("flowchart BROKEN >>> ???");
     expect(screen.getByTestId("mermaid-fallback").textContent).toContain("แสดงซอร์สโค้ดแทน");
+  });
+
+  it("initializes Mermaid with theme: base and clean OKLCH-aligned clusterBkg in Light Mode", async () => {
+    useHandbookStore.setState({ theme: "light" });
+    renderMock.mockResolvedValueOnce({ svg: '<svg id="mermaid-light"><text>Light</text></svg>' });
+
+    render(<MermaidBlock code={"flowchart LR\n  subgraph G\n    A --> B\n  end"} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("mermaid-svg")).toBeTruthy();
+    });
+    expect(initializeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({
+          clusterBkg: expect.stringMatching(/f8fafc$/i),
+          textColor: expect.stringMatching(/0f172a$/i),
+        }),
+      }),
+    );
   });
 });

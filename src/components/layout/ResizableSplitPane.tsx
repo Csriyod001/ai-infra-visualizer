@@ -34,6 +34,7 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
         setSplitRatio(pct);
       };
       const cleanup = () => {
+        document.body.style.userSelect = "";
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", cleanup);
         window.removeEventListener("pointercancel", cleanup);
@@ -41,6 +42,7 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
           dragCleanupRef.current = null;
         }
       };
+      document.body.style.userSelect = "none";
       dragCleanupRef.current = cleanup;
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", cleanup);
@@ -95,7 +97,7 @@ export function ResizableSplitPane({ left, right }: ResizableSplitPaneProps) {
           aria-valuemax={72}
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
-          className="relative hidden w-px shrink-0 cursor-col-resize bg-border transition-colors duration-150 before:absolute before:inset-y-0 before:-inset-x-1.5 before:content-[''] hover:bg-primary focus-visible:bg-primary lg:flex"
+          className="relative hidden w-px shrink-0 cursor-col-resize bg-border transition-colors duration-150 before:absolute before:inset-y-0 before:-inset-x-1.5 before:content-[''] after:absolute after:top-1/2 after:left-1/2 after:h-8 after:w-1 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-150 after:content-[''] hover:bg-primary hover:after:bg-primary hover:after:opacity-100 focus-visible:bg-primary focus-visible:after:bg-primary focus-visible:after:opacity-100 lg:flex"
         />
       )}
 

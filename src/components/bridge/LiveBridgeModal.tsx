@@ -242,7 +242,7 @@ export default function LiveBridgeModal() {
 
   return (
     <Dialog open={bridgeOpen} onOpenChange={setBridgeOpen}>
-      <DialogContent className="max-h-[88vh] overflow-y-auto p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="max-h-[88vh] overflow-y-auto overscroll-contain p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 pr-10">
             <Plug className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -285,6 +285,8 @@ export default function LiveBridgeModal() {
               <Input
                 id="bridge-url-input"
                 type="url"
+                spellCheck={false}
+                autoComplete="off"
                 value={bridgeUrl}
                 onChange={(e) => {
                   setBridgeUrl(e.target.value);
@@ -295,7 +297,7 @@ export default function LiveBridgeModal() {
                     setLabs([]);
                   }
                 }}
-                className="min-w-0 flex-1 font-mono text-xs"
+                className="h-10 min-w-0 flex-1 font-mono text-xs sm:h-9"
               />
               <Button
                 type="button"
@@ -303,16 +305,27 @@ export default function LiveBridgeModal() {
                 data-testid="bridge-connect-btn"
                 onClick={handleConnect}
                 disabled={connecting}
-                className="w-full sm:w-auto"
+                className="h-10 w-full sm:h-9 sm:w-auto"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${connecting ? "animate-spin" : ""}`} aria-hidden="true" />
-                {connecting ? "Connecting..." : bridgeConnected ? "Refresh" : "Connect Bridge"}
+                {connecting ? "Connecting…" : bridgeConnected ? "Refresh" : "Connect Bridge"}
               </Button>
             </div>
 
             {connectError && (
-              <StatusBanner tone="amber" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
-                {connectError}
+              <StatusBanner
+                role="alert"
+                aria-live="polite"
+                tone="amber"
+                icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                <div className="space-y-1">
+                  <div>{connectError}</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    รัน <code className="font-mono text-foreground">pnpm bridge:dev</code> ในเทอร์มินัลแล้วกด{" "}
+                    <strong>Connect Bridge</strong> อีกครั้ง
+                  </div>
+                </div>
               </StatusBanner>
             )}
 
@@ -337,7 +350,7 @@ export default function LiveBridgeModal() {
               )}
             </div>
 
-            {services.length > 0 && (
+            {services.length > 0 ? (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {services.map((svc) => (
                   <div
@@ -360,6 +373,14 @@ export default function LiveBridgeModal() {
                   </div>
                 ))}
               </div>
+            ) : (
+              !bridgeConnected && (
+                <div className="rounded-[var(--radius-control)] border border-border bg-secondary/25 px-3 py-2.5 text-[11px] text-muted-foreground">
+                  หลังเชื่อมต่อแล้ว ระบบจะแสดงสถานะพอร์ต local (<code className="font-mono">:8787</code>,{" "}
+                  <code className="font-mono">:8000</code>, <code className="font-mono">:4000</code>,{" "}
+                  <code className="font-mono">:9090</code>, <code className="font-mono">:3000</code>) ที่นี่
+                </div>
+              )
             )}
           </TabsContent>
 
@@ -367,8 +388,38 @@ export default function LiveBridgeModal() {
           <TabsContent value="labs" className="space-y-3 pt-2 text-xs">
             {!bridgeConnected ? (
               <StatusBanner tone="cyan" icon={<Plug className="h-3.5 w-3.5" aria-hidden="true" />}>
-                กรุณากด <strong>Connect Bridge</strong> ในแท็บ Status ก่อนรัน Python Labs
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    กรุณาเชื่อมต่อ Bridge ก่อนรัน Python Labs (โหมด Standalone ใช้งาน Simulator ทั้งหมดได้ตามปกติ)
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={connecting}
+                    onClick={handleConnect}
+                    className="h-10 shrink-0 px-3 text-xs sm:h-8"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${connecting ? "animate-spin" : ""}`} aria-hidden="true" />
+                    {connecting ? "Connecting…" : "Connect Bridge"}
+                  </Button>
+                </div>
               </StatusBanner>
+            ) : labs.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/25 px-3 py-3 text-[11px] text-muted-foreground">
+                <span>ไม่พบรายการ Python Labs จาก Bridge</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={connecting}
+                  onClick={handleConnect}
+                  className="h-10 px-3 text-xs sm:h-8"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  Refresh
+                </Button>
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -391,15 +442,16 @@ export default function LiveBridgeModal() {
                         data-testid={`bridge-run-${lab.id}`}
                         disabled={runningLab !== null}
                         onClick={() => handleRunLab(lab.id)}
+                        className="h-10 shrink-0 px-3 sm:h-8"
                       >
                         <Play className="h-3 w-3" aria-hidden="true" />
-                        {runningLab === lab.id ? "Running..." : "Run"}
+                        {runningLab === lab.id ? "Running…" : "Run"}
                       </Button>
                     </div>
                   ))}
                 </div>
 
-                {labResult && (
+                {labResult ? (
                   <div
                     data-testid="bridge-lab-output"
                     className="space-y-2 rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-3"
@@ -417,6 +469,10 @@ export default function LiveBridgeModal() {
                       {labResult.stdout || labResult.stderr}
                     </pre>
                   </div>
+                ) : (
+                  <div className="rounded-[var(--radius-control)] border border-border bg-secondary/25 px-3 py-2.5 text-[11px] text-muted-foreground">
+                    เลือกกด <strong>Run</strong> บน Lab ด้านบนเพื่อดู stdout/stderr และ exit code แบบเรียลไทม์
+                  </div>
                 )}
               </>
             )}
@@ -426,14 +482,14 @@ export default function LiveBridgeModal() {
           <TabsContent value="metrics" className="space-y-3 pt-2 text-xs">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-muted-foreground">
-                Scrape `http://127.0.0.1:8000/metrics` (vLLM V1)
+                Scrape <code className="font-mono text-foreground">http://127.0.0.1:8000/metrics</code> (vLLM V1)
               </span>
               <Button
                 type="button"
                 size="sm"
                 disabled={!bridgeConnected}
                 onClick={handleFetchMetrics}
-                className="w-full sm:w-auto"
+                className="h-10 w-full sm:h-8 sm:w-auto"
               >
                 <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                 Scrape V1 /metrics
@@ -442,10 +498,58 @@ export default function LiveBridgeModal() {
             <StatusBanner tone="amber" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
               SPEC Guardrail #10: ตัวเลขจาก Mock Pod (boot 8–10s, failover ~60ms) ห้ามนำไปอ้างเป็น Production GPU SLA
             </StatusBanner>
-            {metricsResp && (
-              <pre className="max-h-56 overflow-auto rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] text-foreground">
-                {JSON.stringify(metricsResp, null, 2)}
-              </pre>
+            {!bridgeConnected ? (
+              <StatusBanner tone="cyan" icon={<Plug className="h-3.5 w-3.5" aria-hidden="true" />}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>เชื่อมต่อ Bridge เพื่อ scrape metrics จากพอร์ต 8000</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={connecting}
+                    onClick={handleConnect}
+                    className="h-10 shrink-0 px-3 text-xs sm:h-8"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${connecting ? "animate-spin" : ""}`} aria-hidden="true" />
+                    {connecting ? "Connecting…" : "Connect Bridge"}
+                  </Button>
+                </div>
+              </StatusBanner>
+            ) : !metricsResp ? (
+              <div className="rounded-[var(--radius-control)] border border-border bg-secondary/25 px-3 py-2.5 text-[11px] text-muted-foreground">
+                กด <strong>Scrape V1 /metrics</strong> เพื่ออ่านค่า <code className="font-mono">vllm:num_requests_waiting</code> และ{" "}
+                <code className="font-mono">kv_cache_usage_perc</code> จาก local pod
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {!metricsResp.reachable && (
+                  <StatusBanner
+                    role="alert"
+                    aria-live="polite"
+                    tone="rose"
+                    icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        เชื่อมต่อ <code className="font-mono">:8000/metrics</code> ไม่สำเร็จ ({metricsResp.error ?? "unreachable"}) — ตรวจสอบว่าเปิด Mock/vLLM pod แล้ว
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleFetchMetrics}
+                        className="h-10 shrink-0 px-3 text-xs sm:h-8"
+                      >
+                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                        Retry Scrape
+                      </Button>
+                    </div>
+                  </StatusBanner>
+                )}
+                <pre className="max-h-56 overflow-auto rounded-[var(--radius-container)] border border-border bg-[var(--code-bg)] p-3 font-mono text-[11px] text-foreground">
+                  {JSON.stringify(metricsResp, null, 2)}
+                </pre>
+              </div>
             )}
           </TabsContent>
 
@@ -461,17 +565,61 @@ export default function LiveBridgeModal() {
                 data-testid="bridge-run-parity"
                 disabled={!bridgeConnected || runningParity}
                 onClick={handleRunParity}
-                className="w-full sm:w-auto"
+                className="h-10 w-full sm:h-8 sm:w-auto"
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                {runningParity ? "Verifying..." : "Verify Python Parity"}
+                {runningParity ? "Verifying…" : "Verify Python Parity"}
               </Button>
             </div>
 
-            {parityError && (
-              <StatusBanner tone="rose" icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}>
-                {parityError}
+            {!bridgeConnected && (
+              <StatusBanner tone="cyan" icon={<Plug className="h-3.5 w-3.5" aria-hidden="true" />}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>เชื่อมต่อ Bridge ก่อนตรวจสอบความตรงกันระหว่าง TypeScript และ Python</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={connecting}
+                    onClick={handleConnect}
+                    className="h-10 shrink-0 px-3 text-xs sm:h-8"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${connecting ? "animate-spin" : ""}`} aria-hidden="true" />
+                    {connecting ? "Connecting…" : "Connect Bridge"}
+                  </Button>
+                </div>
               </StatusBanner>
+            )}
+
+            {parityError && (
+              <StatusBanner
+                role="alert"
+                aria-live="polite"
+                tone="rose"
+                icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{parityError}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!bridgeConnected || runningParity}
+                    onClick={handleRunParity}
+                    className="h-10 shrink-0 px-3 text-xs sm:h-8"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    Retry
+                  </Button>
+                </div>
+              </StatusBanner>
+            )}
+
+            {bridgeConnected && !parityRows && !parityError && (
+              <div className="rounded-[var(--radius-control)] border border-border bg-secondary/25 px-3 py-2.5 text-[11px] text-muted-foreground">
+                กด <strong>Verify Python Parity</strong> เพื่อตรวจ 4 เวกเตอร์อ้างอิงเทียบกับ{" "}
+                <code className="font-mono">vram_calculator.py</code>
+              </div>
             )}
 
             {parityRows && (

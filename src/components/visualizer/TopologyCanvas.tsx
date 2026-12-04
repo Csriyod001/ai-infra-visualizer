@@ -5,6 +5,7 @@ import {
   Handle,
   Position,
   ReactFlow,
+  useNodesInitialized,
   useReactFlow,
   type Edge,
   type Node,
@@ -80,18 +81,20 @@ const TopoNode = memo(function TopoNode({ id, data, selected }: NodeProps<Node<T
   return (
     <div
       data-testid={`topo-node-${id}`}
-      className={`min-w-[148px] rounded-[var(--radius-control)] border px-3 py-2 text-center transition-colors duration-150 ${
+      className={`relative min-w-[148px] rounded-[var(--radius-control)] border px-3 py-2 text-center transition-colors duration-150 ease-[var(--ease-out)] ${
         selected ? "bg-surface-active" : "bg-card"
       }`}
       style={{
         borderColor: selected || isStepActive ? TONE_TEXT[data.tone] : TONE_BORDER[data.tone],
-        outline: selected
-          ? `2px solid ${TONE_TEXT[data.tone]}`
-          : isStepActive
-            ? `1px solid ${TONE_TEXT[data.tone]}`
-            : undefined,
       }}
     >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-[2px] rounded-[calc(var(--radius-control)+1px)] border-2 transition-opacity duration-150 ease-[var(--ease-out)] ${
+          selected || isStepActive ? "opacity-100" : "opacity-0"
+        }`}
+        style={{ borderColor: TONE_TEXT[data.tone] }}
+      />
       <Handle type="target" position={Position.Left} className="!h-2 !w-2 !bg-border" />
 
       <div className="flex items-center justify-center gap-1.5">
@@ -138,9 +141,9 @@ const TopoNode = memo(function TopoNode({ id, data, selected }: NodeProps<Node<T
           {kvPct !== undefined && (
             <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
               <div
-                className="h-full transition-transform duration-150"
+                className="h-full w-full origin-left transition-transform duration-150 ease-[var(--ease-out)]"
                 style={{
-                  width: `${Math.min(100, Math.max(0, kvPct))}%`,
+                  transform: `scaleX(${Math.min(1, Math.max(0, kvPct / 100))})`,
                   backgroundColor: kvTone,
                 }}
               />
@@ -174,19 +177,21 @@ function AutoFitView({
   containerRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const { fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
 
   useEffect(() => {
+    if (!nodesInitialized) return;
     const id = requestAnimationFrame(() => {
-      void fitView({ padding: 0.18, duration: reducedMotion ? 0 : 180 });
+      void fitView({ padding: 0.18, minZoom: 0.25, duration: reducedMotion ? 0 : 180 });
     });
     return () => cancelAnimationFrame(id);
-  }, [fitView, nodeCount, scenarioKey, reducedMotion]);
+  }, [fitView, nodeCount, scenarioKey, reducedMotion, nodesInitialized]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      void fitView({ padding: 0.18, duration: 0 });
+      void fitView({ padding: 0.18, minZoom: 0.25, duration: 0 });
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -512,7 +517,7 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                     {!PYTHON_BRIDGE_MODULES.has(chapterId)
                       ? `${chapterCode} Offline Fallback (Lab Tracer: M1/M4/M5/M6)`
                       : bridgeTraceStatus === "loading"
-                        ? "Running Python Lab..."
+                        ? "Running Python Lab…"
                         : bridgeTraceStatus === "ready"
                           ? "Python Lab Live (Read-Only SSOT)"
                           : "Bridge Disconnected"}
@@ -528,7 +533,7 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                       data-testid="bridge-trace-rerun-btn"
                       onClick={() => setRerunNonce((n) => n + 1)}
                       disabled={bridgeTraceStatus === "loading"}
-                      className="h-8 px-2.5 text-[11px]"
+                      className="h-10 px-2.5 text-[11px] sm:h-8"
                     >
                       <RefreshCw className="h-3 w-3" aria-hidden="true" />
                       Re-run Python Lab
@@ -539,7 +544,7 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                     size="sm"
                     variant="outline"
                     onClick={() => setBridgeOpen(true)}
-                    className="h-8 px-2.5 text-[11px]"
+                    className="h-10 px-2.5 text-[11px] sm:h-8"
                   >
                     <Plug className="h-3 w-3" aria-hidden="true" />
                     Bridge
@@ -575,7 +580,7 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                       setLiveTargetUrl("http://127.0.0.1:4000/v1/chat/completions");
                       setLiveMetricsUrl("http://127.0.0.1:8000/metrics");
                     }}
-                    className="h-7 px-2 font-mono text-[10px]"
+                    className="h-10 px-2 font-mono text-[10px] sm:h-7"
                   >
                     :4000 LiteLLM
                   </Button>
@@ -588,7 +593,7 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                       setLiveTargetUrl("http://127.0.0.1:8000/v1/chat/completions");
                       setLiveMetricsUrl("http://127.0.0.1:8000/metrics");
                     }}
-                    className="h-7 px-2 font-mono text-[10px]"
+                    className="h-10 px-2 font-mono text-[10px] sm:h-7"
                   >
                     :8000 vLLM
                   </Button>
@@ -601,27 +606,29 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                   data-testid="live-tap-probe-btn"
                   onClick={handleSendLiveProbe}
                   disabled={liveProbing}
-                  className="h-8 px-2.5 text-[11px] font-semibold"
+                  className="h-10 px-2.5 text-[11px] font-semibold sm:h-8"
                 >
                   <Send className="h-3 w-3" aria-hidden="true" />
-                  {liveProbing ? "Probing..." : "Send Live Probe"}
+                  {liveProbing ? "Probing…" : "Send Live Probe"}
                 </Button>
               </div>
 
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 <Input
                   aria-label="Live target URL"
+                  spellCheck={false}
                   value={liveTargetUrl}
                   onChange={(e) => setLiveTargetUrl(e.target.value)}
                   placeholder="http://127.0.0.1:8000/v1/chat/completions"
-                  className="h-8 font-mono text-[11px]"
+                  className="h-10 font-mono text-[11px] sm:h-8"
                 />
                 <Input
                   aria-label="Live metrics URL"
+                  spellCheck={false}
                   value={liveMetricsUrl}
                   onChange={(e) => setLiveMetricsUrl(e.target.value)}
                   placeholder="http://127.0.0.1:8000/metrics"
-                  className="h-8 font-mono text-[11px]"
+                  className="h-10 font-mono text-[11px] sm:h-8"
                 />
               </div>
 
@@ -629,8 +636,8 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
                 aria-label="Live probe prompt"
                 value={livePrompt}
                 onChange={(e) => setLivePrompt(e.target.value)}
-                placeholder="Prompt payload for live probe..."
-                className="h-8 text-xs"
+                placeholder="Prompt payload for live probe…"
+                className="h-10 text-xs sm:h-8"
               />
 
               {bridgeTraceError && (
@@ -652,6 +659,8 @@ export default function TopologyCanvas({ chapterId, chapterCode, topo }: Topolog
           edgeTypes={edgeTypes}
           forceColorMode={theme}
           fitView
+          minZoom={0.25}
+          fitViewOptions={{ padding: 0.18, minZoom: 0.25 }}
           nodesDraggable={false}
           onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
           proOptions={{ hideAttribution: true }}

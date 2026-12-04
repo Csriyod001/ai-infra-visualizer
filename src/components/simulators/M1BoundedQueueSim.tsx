@@ -185,7 +185,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
             variant={bounded ? "outline" : "destructive"}
             data-testid="m1-bounded-toggle"
             onClick={() => setBounded((b) => !b)}
-            className="h-9 text-xs font-semibold sm:h-8"
+            className="min-h-10 text-xs font-semibold sm:min-h-8 sm:h-8"
           >
             {bounded ? "Bounded (HTTP 429)" : "Unbounded (Zombie OOM)"}
           </Button>
@@ -195,7 +195,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
             variant="outline"
             onClick={() => setRunning((r) => !r)}
             aria-label={running ? "Pause simulation" : "Play simulation"}
-            className="size-9 sm:size-8"
+            className="size-10 sm:size-8"
           >
             {running ? (
               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
               stepAndRender(true);
             }}
             aria-label="Step simulation"
-            className="size-9 sm:size-8"
+            className="size-10 sm:size-8"
           >
             <StepForward className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -222,7 +222,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
             variant="outline"
             onClick={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 0.5 : 1))}
             aria-label="Cycle simulation speed"
-            className="h-9 px-2.5 font-mono text-xs tabular-nums sm:h-8"
+            className="min-h-10 px-2.5 font-mono text-xs tabular-nums sm:min-h-8 sm:h-8"
           >
             {speed}×
           </Button>
@@ -241,7 +241,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
               stepAndRender(false);
             }}
             aria-label="Reset simulation"
-            className="size-9 sm:size-8"
+            className="size-10 sm:size-8"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -321,7 +321,7 @@ export function M1BoundedQueueSim({ isActive = true }: { isActive?: boolean }) {
               variant="outline"
               data-testid="m1-hf-toggle"
               onClick={() => setHfWritable((v) => !v)}
-              className="h-9 text-xs sm:h-7"
+              className="min-h-10 text-xs sm:min-h-7 sm:h-7"
             >
               {hfWritable ? "Unmount HF_HOME" : "Mount HF_HOME"}
             </Button>

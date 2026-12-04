@@ -100,12 +100,4 @@ export default [
       "anti-slop/no-hardcoded-hex": "off",
     },
   },
-  // Temporary Pre-Phase 0 warning overrides for legacy files not yet refactored.
-  // Remove each entry as Phase 4A cleans them up.
-  {
-    files: ["src/components/simulators/M1BoundedQueueSim.tsx"],
-    rules: {
-      "anti-slop/no-hardcoded-hex": "warn",
-    },
-  },
 ];

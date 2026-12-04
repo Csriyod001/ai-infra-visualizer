@@ -166,7 +166,7 @@ export function TracePlaybackBar({
             step={1}
             value={currentStep}
             onChange={(e) => onSeek(Number(e.target.value))}
-            className="h-2 min-w-0 flex-1 cursor-pointer accent-primary"
+            className="h-10 min-w-0 flex-1 cursor-pointer accent-primary sm:h-6"
           />
           <span
             data-testid="trace-step-counter"
@@ -188,7 +188,7 @@ export function TracePlaybackBar({
                 aria-pressed={active}
                 data-testid={`plane-filter-${p.id}`}
                 onClick={() => onTogglePlane(p.id)}
-                className={`h-9 px-2 text-[11px] sm:h-7 ${
+                className={`h-10 px-2.5 text-[11px] sm:h-7 sm:px-2 ${
                   active ? "border border-border-strong text-foreground" : "text-muted-foreground opacity-70"
                 }`}
               >

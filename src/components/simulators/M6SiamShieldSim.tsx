@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Flame, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,7 +76,7 @@ export function M6SiamShieldSim() {
   return (
     <div className="space-y-4">
       {/* 1. Persistent Top Summary Strip */}
-      <MetricStrip data-testid="m6-storm-telemetry" className="grid-cols-2 sm:grid-cols-5">
+      <MetricStrip data-testid="m6-storm-telemetry" className="grid-cols-2 sm:grid-cols-3">
         <MetricCell
           label="Steady-State TTFT"
           value={`${sim.steadyStateTtftMs.toFixed(1)} ms`}
@@ -97,7 +98,7 @@ export function M6SiamShieldSim() {
             </span>
           }
           tone={dod.passed ? "emerald" : "rose"}
-          className="col-span-2 sm:col-span-1"
+          className="col-span-2 sm:col-span-2"
         />
       </MetricStrip>
 
@@ -148,7 +149,7 @@ export function M6SiamShieldSim() {
                 setPrimaryBlackhole(true);
                 setKvSurge(true);
               }}
-              className="h-9 text-xs font-bold sm:h-8"
+              className="min-h-10 text-xs font-bold sm:min-h-8 sm:h-8"
             >
               <Flame className="h-3.5 w-3.5" aria-hidden="true" />
               Trigger Perfect Storm
@@ -302,7 +303,7 @@ export function M6SiamShieldSim() {
                   setShowAns(false);
                   setCardIdx((i) => (i - 1 + filteredCards.length) % filteredCards.length);
                 }}
-                className="h-9 text-xs sm:h-8"
+                className="min-h-10 text-xs sm:min-h-8 sm:h-8"
               >
                 Prev
               </Button>
@@ -314,7 +315,7 @@ export function M6SiamShieldSim() {
                   setShowAns(false);
                   setCardIdx((i) => (i + 1) % filteredCards.length);
                 }}
-                className="h-9 text-xs sm:h-8"
+                className="min-h-10 text-xs sm:min-h-8 sm:h-8"
               >
                 Next
               </Button>
@@ -334,14 +335,20 @@ export function M6SiamShieldSim() {
                   setCardIdx(0);
                   setShowAns(false);
                 }}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 {mod === "ALL" ? `All (${INTERVIEW_CARDS.length})` : mod}
               </Button>
             ))}
           </div>
 
-          <div className="space-y-3 rounded-[var(--radius-container)] border border-border bg-secondary/30 p-3.5 text-xs">
+          <motion.div
+            key={card.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            className="space-y-3 rounded-[var(--radius-container)] border border-border bg-secondary/30 p-3.5 text-xs"
+          >
             <p className="font-semibold leading-relaxed text-foreground">{card.q}</p>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -349,8 +356,9 @@ export function M6SiamShieldSim() {
                 type="button"
                 variant="outline"
                 size="sm"
+                aria-expanded={showAns}
                 onClick={() => setShowAns((s) => !s)}
-                className="h-9 text-xs font-semibold sm:h-8"
+                className="min-h-10 text-xs font-semibold sm:min-h-8 sm:h-8"
               >
                 {showAns ? "ซ่อนเฉลย" : "เปิดดูเฉลย Strong Mid-Level"}
               </Button>
@@ -361,7 +369,7 @@ export function M6SiamShieldSim() {
                 variant={isCardMastered ? "secondary" : "outline"}
                 data-testid="m6-toggle-mastered"
                 onClick={() => toggleMasteredCard(card.id)}
-                className="h-9 text-xs sm:h-8"
+                className="min-h-10 text-xs sm:min-h-8 sm:h-8"
               >
                 <CheckCircle2
                   className={`h-3.5 w-3.5 ${isCardMastered ? "text-[var(--tone-emerald)]" : ""}`}
@@ -371,12 +379,22 @@ export function M6SiamShieldSim() {
               </Button>
             </div>
 
-            {showAns && (
-              <StatusBanner tone="emerald" className="font-medium">
-                {card.a}
-              </StatusBanner>
-            )}
-          </div>
+            <AnimatePresence initial={false}>
+              {showAns && (
+                <motion.div
+                  key="card-answer"
+                  initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                >
+                  <StatusBanner tone="emerald" className="font-medium">
+                    {card.a}
+                  </StatusBanner>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
         </TabsContent>
       </Tabs>
     </div>

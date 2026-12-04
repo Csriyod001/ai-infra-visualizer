@@ -414,6 +414,19 @@ export function preprocessHandbookMath(markdown: string): string {
         continue;
       }
 
+      if (
+        !inDisplayMath &&
+        trimmed.startsWith("$$") &&
+        trimmed.endsWith("$$") &&
+        trimmed.length > 4 &&
+        trimmed.indexOf("$$", 2) === trimmed.length - 2
+      ) {
+        const indent = line.slice(0, line.length - line.trimStart().length);
+        const inner = trimmed.slice(2, -2).trim();
+        result.push(`${indent}$$`, `${indent}${normalizeMathBody(inner)}`, `${indent}$$`);
+        continue;
+      }
+
       if (inDisplayMath) {
         result.push(normalizeMathBody(line));
       } else {

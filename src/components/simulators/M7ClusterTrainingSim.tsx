@@ -120,7 +120,7 @@ export function M7ClusterTrainingSim() {
   return (
     <div className="space-y-4 text-xs">
       {/* Persistent Top Summary Strip */}
-      <MetricStrip data-testid="m7-summary-strip" className="grid-cols-2 sm:grid-cols-4">
+      <MetricStrip data-testid="m7-summary-strip" className="grid-cols-2">
         <MetricCell
           label="Cohort Util"
           value={`${kueue.utilizationPct}% (${kueue.totalAllocated}/6)`}
@@ -199,7 +199,7 @@ export function M7ClusterTrainingSim() {
                   setTrainingLendingLimit(4);
                   setReclaimAny(true);
                 }}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Idle Borrow 6/6
               </Button>
@@ -216,7 +216,7 @@ export function M7ClusterTrainingSim() {
                   setRunAsPid1Exec(true);
                   setUsePersistentPvc(true);
                 }}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Preempt (Prio 1000)
               </Button>
@@ -230,14 +230,14 @@ export function M7ClusterTrainingSim() {
                   setResearchDemandGpus(6);
                   setTrainingLendingLimit(2);
                 }}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Cap lendingLimit=2
               </Button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-1.5">
               <label htmlFor="m7-train-demand" className="font-medium text-foreground">
                 Train Demand
@@ -249,6 +249,7 @@ export function M7ClusterTrainingSim() {
                 min={0}
                 max={6}
                 onChange={setTrainingDemandGpus}
+                className="w-28 shrink-0"
               />
             </div>
             <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-1.5">
@@ -262,9 +263,10 @@ export function M7ClusterTrainingSim() {
                 min={0}
                 max={6}
                 onChange={setResearchDemandGpus}
+                className="w-28 shrink-0"
               />
             </div>
-            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-1.5">
+            <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-1.5 sm:col-span-2">
               <label htmlFor="m7-lending-limit" className="font-medium text-foreground">
                 lendingLimit
               </label>
@@ -275,11 +277,12 @@ export function M7ClusterTrainingSim() {
                 min={0}
                 max={4}
                 onChange={setTrainingLendingLimit}
+                className="w-28 shrink-0"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex min-h-[40px] items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-secondary/40 px-3 py-1.5">
               <label htmlFor="m7-reclaim-any" className="cursor-pointer font-medium text-foreground">
                 reclaim: Any
@@ -316,7 +319,7 @@ export function M7ClusterTrainingSim() {
           </div>
 
           {/* 6-GPU Allocation Bar */}
-          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {gpuSlots.map((slot) => {
               const toneClass =
                 slot.owner === "train"
@@ -332,7 +335,7 @@ export function M7ClusterTrainingSim() {
                   className={`rounded-[var(--radius-control)] border px-2 py-1.5 text-center font-mono text-[10px] font-semibold tabular-nums ${toneClass}`}
                 >
                   <div>GPU #{slot.idx}</div>
-                  <div className="truncate text-[9px]">{slot.label}</div>
+                  <div className="text-[10px]">{slot.label}</div>
                 </div>
               );
             })}
@@ -419,7 +422,7 @@ export function M7ClusterTrainingSim() {
                   size="sm"
                   variant={apiVersion === ver ? "default" : "outline"}
                   onClick={() => setApiVersion(ver)}
-                  className="h-9 px-2.5 font-mono text-[11px] sm:h-7"
+                  className="min-h-10 px-2.5 font-mono text-[11px] sm:min-h-7 sm:h-7"
                 >
                   {ver === "resource.k8s.io/v1" ? "v1 (GA 1.34+)" : "v1beta1 (1.31–33)"}
                 </Button>
@@ -437,7 +440,7 @@ export function M7ClusterTrainingSim() {
                 variant={minMemoryGi === mem ? "default" : "outline"}
                 data-testid={`m7-dra-mem-${mem}`}
                 onClick={() => setMinMemoryGi(mem)}
-                className="h-9 px-2.5 font-mono text-xs tabular-nums sm:h-7"
+                className="min-h-10 px-2.5 font-mono text-xs tabular-nums sm:min-h-7 sm:h-7"
               >
                 {mem}Gi
               </Button>
@@ -525,7 +528,7 @@ export function M7ClusterTrainingSim() {
                 variant={slurmPhase === "running" ? "default" : "outline"}
                 data-testid="m7-slurm-run"
                 onClick={() => setSlurmPhase("running")}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 sbatch Run
               </Button>
@@ -535,7 +538,7 @@ export function M7ClusterTrainingSim() {
                 variant={slurmPhase === "sigterm_preempt" ? "default" : "outline"}
                 data-testid="m7-slurm-preempt"
                 onClick={() => setSlurmPhase("sigterm_preempt")}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 SIGTERM Preempt
               </Button>
@@ -545,7 +548,7 @@ export function M7ClusterTrainingSim() {
                 variant={slurmPhase === "c1_drain_xid79" ? "default" : "outline"}
                 data-testid="m7-slurm-drain"
                 onClick={() => setSlurmPhase("c1_drain_xid79")}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Drain c1 (Xid 79)
               </Button>
@@ -555,7 +558,7 @@ export function M7ClusterTrainingSim() {
                 variant={slurmPhase === "requeued_resumed" ? "default" : "outline"}
                 data-testid="m7-slurm-resume"
                 onClick={() => setSlurmPhase("requeued_resumed")}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Resume &amp; Requeue
               </Button>
@@ -565,7 +568,7 @@ export function M7ClusterTrainingSim() {
                 variant={slurmPhase === "completed" ? "default" : "outline"}
                 data-testid="m7-slurm-completed"
                 onClick={() => setSlurmPhase("completed")}
-                className="h-9 px-2.5 text-xs sm:h-7"
+                className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
               >
                 Completed (5/5)
               </Button>
@@ -594,6 +597,7 @@ export function M7ClusterTrainingSim() {
                 min={1}
                 max={4}
                 onChange={setPreemptAtStep}
+                className="w-28 shrink-0"
               />
             </div>
           </div>

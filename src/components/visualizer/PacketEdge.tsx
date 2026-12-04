@@ -109,7 +109,9 @@ export const PacketEdge = memo(function PacketEdge({
           strokeWidth,
           strokeOpacity,
           strokeDasharray: data?.dashed ? "5 4" : style?.strokeDasharray,
-          transition: "stroke 150ms ease-out, stroke-opacity 150ms ease-out",
+          transition: reducedMotion
+            ? "none"
+            : "stroke 150ms var(--ease-out), stroke-opacity 150ms var(--ease-out)",
         }}
       />
 
@@ -145,7 +147,7 @@ export const PacketEdge = memo(function PacketEdge({
               backgroundColor: "var(--card)",
               color: palette.stroke,
             }}
-            className="pointer-events-none z-10 inline-flex items-center rounded-[var(--radius-control)] border px-1.5 py-0.5 font-mono text-[10px] font-bold whitespace-nowrap shadow-none"
+            className="pointer-events-none z-10 inline-flex items-center rounded-[var(--radius-control)] border px-1.5 py-0.5 font-mono text-[10px] font-bold whitespace-nowrap shadow-none transition-opacity duration-150 ease-[var(--ease-out)]"
           >
             {palette.shortLabel}
           </div>

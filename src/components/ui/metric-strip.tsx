@@ -20,7 +20,7 @@ export function MetricStrip({
     <div
       data-slot="metric-strip"
       className={cn(
-        "grid overflow-hidden rounded-[var(--radius-control)] border border-border bg-card divide-y divide-border sm:divide-y-0 sm:divide-x",
+        "grid overflow-hidden rounded-[var(--radius-control)] border border-border bg-border gap-px",
         className,
       )}
       {...props}
@@ -48,14 +48,14 @@ export function MetricCell({
   return (
     <div
       data-slot="metric-cell"
-      className={cn("flex min-w-0 flex-col justify-between gap-0.5 px-3 py-2", className)}
+      className={cn("flex min-w-0 flex-col justify-between gap-0.5 bg-card px-3 py-2", className)}
     >
-      <span className="truncate text-[11px] font-medium text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-medium leading-tight text-muted-foreground">{label}</span>
       <span className={cn("font-mono text-sm font-bold tabular-nums", TONE_VALUE_CLASS[tone])}>
         {value}
       </span>
       {sublabel && (
-        <span className="truncate font-mono text-[10px] tabular-nums text-muted-foreground">
+        <span className="font-mono text-[10px] leading-snug tabular-nums text-muted-foreground break-words">
           {sublabel}
         </span>
       )}

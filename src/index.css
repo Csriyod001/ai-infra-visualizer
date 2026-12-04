@@ -34,6 +34,10 @@
 }
 
 :root {
+  color-scheme: light;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --background: oklch(0.965 0.005 248);
   --foreground: oklch(0.185 0.025 258);
   --card: oklch(1.000 0.000 0);
@@ -81,6 +85,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0.022 258);
   --foreground: oklch(0.945 0.008 248);
   --card: oklch(0.185 0.024 256);
@@ -157,6 +162,15 @@ html,
 body,
 #root {
   height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+button,
+a,
+[role="tab"],
+[role="switch"] {
+  touch-action: manipulation;
 }
 
 body {
@@ -188,7 +202,7 @@ kbd,
   font-size: 0.96rem;
   line-height: 1.85;
   color: var(--foreground);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .handbook-prose h1 {
@@ -218,6 +232,18 @@ kbd,
   margin: 1.5rem 0 0.5rem;
   color: var(--primary);
   scroll-margin-top: 1rem;
+}
+
+.handbook-prose :is(h2, h3)[id] {
+  position: relative;
+  padding-left: 0.75rem;
+  margin-left: -0.75rem;
+  border-left: 2px solid transparent;
+  transition: border-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.handbook-prose :is(h2, h3)[data-active-section="true"] {
+  border-left-color: var(--primary);
 }
 
 .handbook-prose h4 {
@@ -274,7 +300,9 @@ kbd,
 .handbook-prose th {
   background: var(--secondary);
   color: var(--muted-foreground);
+  font-size: 0.78rem;
   font-weight: 600;
+  letter-spacing: 0.01em;
   padding: 0.65rem 0.85rem;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -284,6 +312,28 @@ kbd,
   padding: 0.65rem 0.85rem;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+  min-width: 7.5rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.handbook-prose td:first-child {
+  min-width: 6rem;
+}
+
+.handbook-prose td code {
+  overflow-wrap: anywhere;
+  font-size: 0.82em;
+}
+
+.handbook-prose tbody tr {
+  transition: background-color 150ms var(--ease-out);
+}
+
+.handbook-prose tbody tr:hover {
+  background: color-mix(in oklch, var(--secondary) 45%, transparent);
 }
 
 .handbook-prose tr:last-child td {
@@ -293,11 +343,102 @@ kbd,
 .handbook-prose .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.75rem 0.5rem;
-  margin: 0.75rem 0;
+  padding: 0.9rem 1.15rem;
+  margin: 1.1rem 0;
   border-radius: var(--radius-container);
-  background: var(--card);
+  background: color-mix(in oklch, var(--secondary) 55%, var(--card));
   border: 1px solid var(--border);
+  font-size: 0.96em;
+}
+
+.handbook-prose .katex-display > .katex {
+  display: inline-block;
+  min-width: 100%;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .handbook-prose .katex-display {
+    font-size: 0.88em;
+    padding: 0.75rem 0.85rem;
+  }
+}
+
+@keyframes dialog-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dialog-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes dialog-content-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes dialog-content-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.96; }
+}
+
+.dialog-overlay[data-state="open"] {
+  animation: dialog-overlay-in 180ms var(--ease-out) forwards;
+}
+
+.dialog-overlay[data-state="closed"] {
+  animation: dialog-overlay-out 150ms var(--ease-out) forwards;
+}
+
+.dialog-content {
+  transform-origin: center;
+}
+
+.dialog-content[data-state="open"] {
+  animation: dialog-content-in 200ms var(--ease-out) forwards;
+}
+
+.dialog-content[data-state="closed"] {
+  animation: dialog-content-out 150ms var(--ease-out) forwards;
+}
+
+/* ReactFlow Controls — hairline border, theme-aware, >= 40px mobile tap targets */
+.react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  box-shadow: none;
+  background: var(--card);
+}
+
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+  background: var(--card);
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--secondary);
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+@media (max-width: 639px) {
+  .react-flow__controls-button {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

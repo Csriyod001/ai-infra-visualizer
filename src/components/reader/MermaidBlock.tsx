@@ -69,24 +69,45 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
           startOnLoad: false,
           suppressErrorRendering: true,
           securityLevel: "strict",
-          theme: isDark ? "dark" : "default",
+          theme: isDark ? "dark" : "base",
           themeVariables: isDark
             ? {
                 background: "#111827",
+                mainBkg: "#1e293b",
                 primaryColor: "#1e293b",
                 primaryTextColor: "#f1f5f9",
                 primaryBorderColor: "#38bdf8",
+                nodeBorder: "#38bdf8",
                 lineColor: "#94a3b8",
                 secondaryColor: "#0f172a",
                 tertiaryColor: "#1e293b",
                 edgeLabelBackground: "#1e293b",
                 clusterBkg: "#0f172a",
                 clusterBorder: "#475569",
+                titleColor: "#f1f5f9",
                 textColor: "#f1f5f9",
+                fontSize: "13px",
               }
             : {
-                edgeLabelBackground: "#f1f5f9",
+                background: "#ffffff",
+                mainBkg: "#f1f5f9",
+                primaryColor: "#f1f5f9",
+                primaryTextColor: "#0f172a",
+                primaryBorderColor: "#0284c7",
+                nodeBorder: "#0284c7",
+                lineColor: "#475569",
+                secondaryColor: "#e0f2fe",
+                secondaryTextColor: "#0f172a",
+                secondaryBorderColor: "#0284c7",
+                tertiaryColor: "#f8fafc",
+                tertiaryTextColor: "#0f172a",
+                tertiaryBorderColor: "#cbd5e1",
+                edgeLabelBackground: "#f8fafc",
+                clusterBkg: "#f8fafc",
+                clusterBorder: "#94a3b8",
+                titleColor: "#0f172a",
                 textColor: "#0f172a",
+                fontSize: "13px",
               },
           fontFamily: '"Noto Sans Thai Variable", "Noto Sans Thai", "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif',
         });
@@ -126,8 +147,9 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
               type="button"
               variant="outline"
               size="sm"
+              aria-pressed={showSource}
               onClick={() => setShowSource((v) => !v)}
-              className="h-9 px-2.5 text-xs sm:h-7"
+              className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
             >
               <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
               {showSource ? "Diagram" : "Source"}
@@ -137,7 +159,7 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
             text={code}
             size="sm"
             variant="outline"
-            className="h-9 px-2.5 text-xs sm:h-7"
+            className="min-h-10 px-2.5 text-xs sm:min-h-7 sm:h-7"
           />
         </div>
       </div>
@@ -155,7 +177,7 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
           </pre>
         </div>
       ) : showSource ? (
-        <pre className="overflow-x-auto p-4 text-xs leading-relaxed text-foreground">
+        <pre className="overflow-x-auto bg-[var(--code-bg)] p-4 text-xs leading-relaxed text-foreground">
           <code className="font-mono">{code}</code>
         </pre>
       ) : svg ? (
@@ -165,8 +187,12 @@ export function MermaidBlock({ code }: MermaidBlockProps) {
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       ) : (
-        <div className="p-6 text-center text-xs text-muted-foreground">
-          Rendering architecture diagram...
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-6 text-center text-xs text-muted-foreground"
+        >
+          Rendering architecture diagram…
         </div>
       )}
     </div>
